@@ -6,3 +6,8 @@ out/
 *.iml
 nbproject/private/
 db.properties
+target/
+.vscode/
+.settings/
+.classpath
+.project
