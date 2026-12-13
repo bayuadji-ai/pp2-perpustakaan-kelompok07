@@ -1,0 +1,8 @@
+build/
+dist/
+out/
+*.class
+.idea/
+*.iml
+nbproject/private/
+db.properties
