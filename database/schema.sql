@@ -42,8 +42,8 @@ CREATE TABLE `peminjaman` (
   `id_anggota` int NOT NULL,
   `id_pengguna` int NOT NULL COMMENT 'petugas yang mencatat',
   `tgl_pinjam` date NOT NULL,
-  `tgl_jatuh_tempo` date NOT NULL COMMENT 'tgl_pinjam + lama pinjam (siswa 2 hari, guru 3 hari)'
-);
+  `tgl_jatuh_tempo` date NOT NULL COMMENT 'tgl_pinjam + 7 hari (sama untuk siswa dan guru)'
+  );
 
 CREATE TABLE `detail_peminjaman` (
   `id_detail` int PRIMARY KEY AUTO_INCREMENT,
@@ -80,10 +80,10 @@ ALTER TABLE `detail_peminjaman` ADD FOREIGN KEY (`id_peminjaman`) REFERENCES `pe
 
 ALTER TABLE `detail_peminjaman` ADD FOREIGN KEY (`id_eksemplar`) REFERENCES `eksemplar` (`id_eksemplar`);
 
-ALTER TABLE `peminjaman` ADD FOREIGN KEY (`id_peminjaman`) REFERENCES `pengembalian` (`id_peminjaman`);
+ALTER TABLE `pengembalian` ADD FOREIGN KEY (`id_peminjaman`) REFERENCES `peminjaman` (`id_peminjaman`);
 
 ALTER TABLE `pengembalian` ADD FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`);
 
-ALTER TABLE `pengembalian` ADD FOREIGN KEY (`id_pengembalian`) REFERENCES `denda` (`id_pengembalian`);
+ALTER TABLE `denda` ADD FOREIGN KEY (`id_pengembalian`) REFERENCES `pengembalian` (`id_pengembalian`);
 
 ALTER TABLE `denda` ADD FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id_pengguna`);
