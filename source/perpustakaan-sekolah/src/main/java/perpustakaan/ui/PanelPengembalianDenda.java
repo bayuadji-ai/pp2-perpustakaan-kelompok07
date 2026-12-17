@@ -30,7 +30,7 @@ public class PanelPengembalianDenda extends JPanel {
 
     private final PengembalianService pengembalianService;
     private final DendaService dendaService;
-    private final NumberFormat rupiahFormat = NumberFormat.getCurrencyInstance(Locale.of("id", "ID"));
+    private final NumberFormat rupiahFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"));
 
     private final JTextField txtIdPeminjaman = new JTextField(10);
     private final JTextField txtIdPetugas = new JTextField("1", 10);
