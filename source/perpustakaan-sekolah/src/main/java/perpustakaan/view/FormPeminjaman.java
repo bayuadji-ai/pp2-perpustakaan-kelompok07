@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -21,6 +22,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import perpustakaan.dao.AnggotaDao;
 import perpustakaan.dao.AnggotaDaoJdbc;
 import perpustakaan.model.Anggota;
@@ -38,6 +40,9 @@ public class FormPeminjaman extends JFrame {
     private final JTextField txtIdPetugas = new JTextField(8);
     private final JTextField txtTglPinjam = new JTextField(12);
     private final JLabel lblInfo = new JLabel("Pilih anggota lewat nomor induk.");
+    private final JButton btnCari = new JButton("Cari anggota");
+    private final JButton btnPinjam = new JButton("Pinjam");
+    private final JButton btnMuatUlang = new JButton("Muat ulang");
     private final DefaultListModel<Eksemplar> modelEksemplar = new DefaultListModel<>();
     private final JList<Eksemplar> listEksemplar = new JList<>(modelEksemplar);
     private final JTextArea areaHasil = new JTextArea(10, 40);
@@ -73,9 +78,6 @@ public class FormPeminjaman extends JFrame {
         panelAnggota.add(new JLabel("Kelayakan:"));
         panelAnggota.add(lblInfo);
 
-        JButton btnCari = new JButton("Cari anggota");
-        JButton btnPinjam = new JButton("Pinjam");
-        JButton btnMuatUlang = new JButton("Muat ulang");
         btnCari.addActionListener(e -> cariAnggota());
         btnPinjam.addActionListener(e -> prosesPinjam());
         btnMuatUlang.addActionListener(e -> muatUlang());
@@ -111,74 +113,172 @@ public class FormPeminjaman extends JFrame {
         SwingUtilities.invokeLater(() -> new FormPeminjaman(2).setVisible(true));
     }
 
+    // Dibantu oleh Copilot untuk menjalankan akses data peminjaman di luar EDT.
     private void muatUlang() {
-        try {
-            modelEksemplar.clear();
-            for (Eksemplar eksemplar : peminjamanService.eksemplarTersedia()) {
-                modelEksemplar.addElement(eksemplar);
+        setOperasiAktif(true);
+        new SwingWorker<DataTampilan, Void>() {
+            @Override
+            protected DataTampilan doInBackground() throws SQLException {
+                return ambilDataTampilan();
             }
-            tampilkanPeminjamanAktif();
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Gagal memuat data", JOptionPane.ERROR_MESSAGE);
-        }
+
+            @Override
+            protected void done() {
+                try {
+                    terapkanDataTampilan(get());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    tampilkanGagal("Gagal memuat data", e);
+                } catch (ExecutionException e) {
+                    tampilkanGagal("Gagal memuat data", e.getCause());
+                } finally {
+                    setOperasiAktif(false);
+                }
+            }
+        }.execute();
     }
 
     private void cariAnggota() {
-        try {
-            String noInduk = txtCariNoInduk.getText().trim();
-            if (noInduk.isEmpty()) {
-                throw new IllegalArgumentException("Nomor induk wajib diisi.");
-            }
-            Anggota anggota = anggotaDao.cariByNoInduk(noInduk);
-            if (anggota == null) {
-                anggotaTerpilih = null;
-                lblInfo.setText("Anggota tidak ditemukan.");
-                return;
-            }
-            anggotaTerpilih = anggota;
-            PeminjamanService.InfoKelayakan info = peminjamanService.periksa(anggota.getId());
-            String tipe = anggota instanceof Siswa ? "siswa kelas " + ((Siswa) anggota).getKelas() : "guru";
-            lblInfo.setText("<html>" + anggota.getNama() + " (" + tipe + "), status " + anggota.getStatus()
-                    + "<br>Batas " + anggota.getBatasPinjam()
-                    + ", sedang dipinjam " + info.sedangDipinjam
-                    + ", sisa kuota " + info.getSisaKuota()
-                    + (info.adaDendaBelumLunas ? "<br>Masih ada denda belum lunas" : "<br>Tidak ada denda belum lunas")
-                    + "</html>");
-        } catch (SQLException | IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Gagal mencari anggota", JOptionPane.ERROR_MESSAGE);
+        String noInduk = txtCariNoInduk.getText().trim();
+        if (noInduk.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nomor induk wajib diisi.",
+                    "Validasi input", JOptionPane.WARNING_MESSAGE);
+            return;
         }
+        anggotaTerpilih = null;
+        lblInfo.setText("Mencari anggota...");
+        setOperasiAktif(true);
+        new SwingWorker<HasilPencarianAnggota, Void>() {
+            @Override
+            protected HasilPencarianAnggota doInBackground() throws SQLException {
+                Anggota anggota = anggotaDao.cariByNoInduk(noInduk);
+                return anggota == null ? null
+                        : new HasilPencarianAnggota(anggota, peminjamanService.periksa(anggota.getId()));
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    HasilPencarianAnggota hasil = get();
+                    if (hasil == null) {
+                        anggotaTerpilih = null;
+                        lblInfo.setText("Anggota tidak ditemukan.");
+                    } else {
+                        anggotaTerpilih = hasil.anggota;
+                        tampilkanInfoAnggota(hasil.info);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    tampilkanGagal("Gagal mencari anggota", e);
+                } catch (ExecutionException e) {
+                    tampilkanGagal("Gagal mencari anggota", e.getCause());
+                } finally {
+                    setOperasiAktif(false);
+                }
+            }
+        }.execute();
     }
 
     private void prosesPinjam() {
+        final int idAnggota;
+        final int idPetugas;
+        final LocalDate tglPinjam;
+        final List<Integer> idEksemplar = new ArrayList<>();
         try {
             if (anggotaTerpilih == null) {
                 throw new IllegalArgumentException("Cari anggota terlebih dahulu.");
             }
-            int idPetugas = Integer.parseInt(txtIdPetugas.getText().trim());
-            LocalDate tglPinjam = LocalDate.parse(txtTglPinjam.getText().trim());
-            List<Integer> idEksemplar = new ArrayList<>();
+            idAnggota = anggotaTerpilih.getId();
+            idPetugas = Integer.parseInt(txtIdPetugas.getText().trim());
+            tglPinjam = LocalDate.parse(txtTglPinjam.getText().trim());
             for (Eksemplar eksemplar : listEksemplar.getSelectedValuesList()) {
                 idEksemplar.add(eksemplar.getId());
             }
-            Peminjaman hasil = peminjamanService.pinjam(anggotaTerpilih.getId(), idPetugas, tglPinjam, idEksemplar);
-            areaHasil.setText(rincianBerhasil(hasil));
-            JOptionPane.showMessageDialog(this, "Peminjaman berhasil dicatat.");
-            cariAnggota();
-            muatUlang();
         } catch (NumberFormatException e) {
             JOptionPane.showMessageDialog(this, "ID petugas harus berupa angka bulat.",
                     "Validasi input", JOptionPane.WARNING_MESSAGE);
+            return;
         } catch (DateTimeParseException e) {
             JOptionPane.showMessageDialog(this, "Format tanggal harus YYYY-MM-DD.",
                     "Validasi tanggal", JOptionPane.WARNING_MESSAGE);
-        } catch (SQLException | IllegalArgumentException | IllegalStateException e) {
+            return;
+        } catch (IllegalArgumentException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Gagal meminjam", JOptionPane.ERROR_MESSAGE);
+            return;
         }
+        setOperasiAktif(true);
+        new SwingWorker<HasilPeminjaman, Void>() {
+            @Override
+            protected HasilPeminjaman doInBackground() throws SQLException {
+                Peminjaman hasil = peminjamanService.pinjam(idAnggota, idPetugas, tglPinjam, idEksemplar);
+                PeminjamanService.InfoKelayakan info = null;
+                DataTampilan dataTampilan = null;
+                SQLException gagalMuatUlang = null;
+                try {
+                    info = peminjamanService.periksa(idAnggota);
+                    dataTampilan = ambilDataTampilan();
+                } catch (SQLException e) {
+                    gagalMuatUlang = e;
+                }
+                return new HasilPeminjaman(
+                        hasil,
+                        info,
+                        dataTampilan,
+                        gagalMuatUlang);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    HasilPeminjaman hasil = get();
+                    if (hasil.info != null) {
+                        anggotaTerpilih = hasil.info.anggota;
+                        tampilkanInfoAnggota(hasil.info);
+                    }
+                    if (hasil.dataTampilan != null) {
+                        terapkanDataTampilan(hasil.dataTampilan);
+                        areaHasil.setText(rincianBerhasil(hasil.peminjaman) + "\n\n"
+                                + ringkasanPeminjamanAktif(hasil.dataTampilan.peminjamanAktif));
+                    } else {
+                        areaHasil.setText(rincianBerhasil(hasil.peminjaman));
+                    }
+                    JOptionPane.showMessageDialog(FormPeminjaman.this, "Peminjaman berhasil dicatat.");
+                    if (hasil.gagalMuatUlang != null) {
+                        tampilkanGagal("Peminjaman berhasil, tetapi tampilan gagal diperbarui",
+                                hasil.gagalMuatUlang);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    tampilkanGagal("Gagal meminjam", e);
+                } catch (ExecutionException e) {
+                    tampilkanGagal("Gagal meminjam", e.getCause());
+                } finally {
+                    setOperasiAktif(false);
+                }
+            }
+        }.execute();
     }
 
-    private void tampilkanPeminjamanAktif() throws SQLException {
+    private DataTampilan ambilDataTampilan() throws SQLException {
+        return new DataTampilan(
+                peminjamanService.eksemplarTersedia(),
+                peminjamanService.peminjamanBelumKembali());
+    }
+
+    private void terapkanDataTampilan(DataTampilan data) {
+        modelEksemplar.clear();
+        for (Eksemplar eksemplar : data.eksemplarTersedia) {
+            modelEksemplar.addElement(eksemplar);
+        }
+        tampilkanPeminjamanAktif(data.peminjamanAktif);
+    }
+
+    private void tampilkanPeminjamanAktif(List<Peminjaman> aktif) {
+        areaHasil.setText(ringkasanPeminjamanAktif(aktif));
+    }
+
+    private static String ringkasanPeminjamanAktif(List<Peminjaman> aktif) {
         StringBuilder teks = new StringBuilder("Peminjaman yang belum kembali:\n");
-        List<Peminjaman> aktif = peminjamanService.peminjamanBelumKembali();
         if (aktif.isEmpty()) {
             teks.append("(tidak ada)");
         }
@@ -188,7 +288,35 @@ public class FormPeminjaman extends JFrame {
                     .append(" jatuh tempo ").append(peminjaman.getTglJatuhTempo())
                     .append(" (").append(peminjaman.getDetail().size()).append(" buku)\n");
         }
-        areaHasil.setText(teks.toString());
+        return teks.toString();
+    }
+
+    private void tampilkanInfoAnggota(PeminjamanService.InfoKelayakan info) {
+        Anggota anggota = info.anggota;
+        String tipe = anggota instanceof Siswa ? "siswa kelas " + ((Siswa) anggota).getKelas() : "guru";
+        lblInfo.setText("<html>" + anggota.getNama() + " (" + tipe + "), status " + anggota.getStatus()
+                + "<br>Batas " + anggota.getBatasPinjam()
+                + ", sedang dipinjam " + info.sedangDipinjam
+                + ", sisa kuota " + info.getSisaKuota()
+                + (info.adaDendaBelumLunas ? "<br>Masih ada denda belum lunas" : "<br>Tidak ada denda belum lunas")
+                + "</html>");
+    }
+
+    private void setOperasiAktif(boolean aktif) {
+        btnCari.setEnabled(!aktif);
+        btnPinjam.setEnabled(!aktif);
+        btnMuatUlang.setEnabled(!aktif);
+        txtCariNoInduk.setEnabled(!aktif);
+        txtIdPetugas.setEnabled(!aktif);
+        txtTglPinjam.setEnabled(!aktif);
+        listEksemplar.setEnabled(!aktif);
+    }
+
+    private void tampilkanGagal(String judul, Throwable penyebab) {
+        String pesan = penyebab.getMessage();
+        JOptionPane.showMessageDialog(this,
+                pesan == null || pesan.trim().isEmpty() ? penyebab.toString() : pesan,
+                judul, JOptionPane.ERROR_MESSAGE);
     }
 
     private static String rincianBerhasil(Peminjaman hasil) {
@@ -202,5 +330,42 @@ public class FormPeminjaman extends JFrame {
             teks.append("- ").append(baris).append("\n");
         }
         return teks.toString();
+    }
+
+    private static final class DataTampilan {
+        private final List<Eksemplar> eksemplarTersedia;
+        private final List<Peminjaman> peminjamanAktif;
+
+        private DataTampilan(List<Eksemplar> eksemplarTersedia, List<Peminjaman> peminjamanAktif) {
+            this.eksemplarTersedia = eksemplarTersedia;
+            this.peminjamanAktif = peminjamanAktif;
+        }
+    }
+
+    private static final class HasilPencarianAnggota {
+        private final Anggota anggota;
+        private final PeminjamanService.InfoKelayakan info;
+
+        private HasilPencarianAnggota(Anggota anggota, PeminjamanService.InfoKelayakan info) {
+            this.anggota = anggota;
+            this.info = info;
+        }
+    }
+
+    private static final class HasilPeminjaman {
+        private final Peminjaman peminjaman;
+        private final PeminjamanService.InfoKelayakan info;
+        private final DataTampilan dataTampilan;
+        private final SQLException gagalMuatUlang;
+
+        private HasilPeminjaman(Peminjaman peminjaman,
+                                PeminjamanService.InfoKelayakan info,
+                                DataTampilan dataTampilan,
+                                SQLException gagalMuatUlang) {
+            this.peminjaman = peminjaman;
+            this.info = info;
+            this.dataTampilan = dataTampilan;
+            this.gagalMuatUlang = gagalMuatUlang;
+        }
     }
 }
