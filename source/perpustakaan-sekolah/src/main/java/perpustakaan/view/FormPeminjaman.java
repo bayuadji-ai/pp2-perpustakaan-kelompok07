@@ -38,7 +38,6 @@ public class FormPeminjaman extends JFrame {
     private final PeminjamanService peminjamanService;
     private final AnggotaDao anggotaDao;
     private final JTextField txtCariNoInduk = new JTextField(16);
-    private final JTextField txtIdPetugas = new JTextField(8);
     private final JTextField txtTglPinjam = new JTextField(12);
     private final JLabel lblInfo = new JLabel("Pilih anggota lewat nomor induk.");
     private final JButton btnCari = new JButton("Cari anggota");
@@ -48,6 +47,7 @@ public class FormPeminjaman extends JFrame {
     private final JList<Eksemplar> listEksemplar = new JList<>(modelEksemplar);
     private final JTextArea areaHasil = new JTextArea(10, 40);
 
+    private final int idPetugas;
     private Anggota anggotaTerpilih;
 
     public FormPeminjaman(int idPetugasLogin) {
@@ -58,22 +58,23 @@ public class FormPeminjaman extends JFrame {
         super("Form Peminjaman Buku");
         this.peminjamanService = peminjamanService;
         this.anggotaDao = anggotaDao;
+        if (idPetugasLogin <= 0) {
+            throw new IllegalArgumentException("ID petugas login tidak valid.");
+        }
+        this.idPetugas = idPetugasLogin;
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(720, 520);
         setLocationRelativeTo(null);
 
-        txtIdPetugas.setText(String.valueOf(idPetugasLogin));
         txtTglPinjam.setText(LocalDate.now().toString());
         listEksemplar.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         areaHasil.setEditable(false);
 
-        JPanel panelAnggota = new JPanel(new GridLayout(4, 2, 8, 8));
+        JPanel panelAnggota = new JPanel(new GridLayout(3, 2, 8, 8));
         panelAnggota.setBorder(BorderFactory.createEmptyBorder(12, 12, 8, 12));
         panelAnggota.add(new JLabel("No. induk anggota:"));
         panelAnggota.add(txtCariNoInduk);
-        panelAnggota.add(new JLabel("ID petugas:"));
-        panelAnggota.add(txtIdPetugas);
         panelAnggota.add(new JLabel("Tanggal pinjam (YYYY-MM-DD):"));
         panelAnggota.add(txtTglPinjam);
         panelAnggota.add(new JLabel("Kelayakan:"));
@@ -182,7 +183,7 @@ public class FormPeminjaman extends JFrame {
 
     private void prosesPinjam() {
         final int idAnggota;
-        final int idPetugas;
+        final int idPetugasPinjam = idPetugas;
         final LocalDate tglPinjam;
         final List<Integer> idEksemplar = new ArrayList<>();
         try {
@@ -190,15 +191,10 @@ public class FormPeminjaman extends JFrame {
                 throw new IllegalArgumentException("Cari anggota terlebih dahulu.");
             }
             idAnggota = anggotaTerpilih.getId();
-            idPetugas = Integer.parseInt(txtIdPetugas.getText().trim());
             tglPinjam = LocalDate.parse(txtTglPinjam.getText().trim());
             for (Eksemplar eksemplar : listEksemplar.getSelectedValuesList()) {
                 idEksemplar.add(eksemplar.getId());
             }
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "ID petugas harus berupa angka bulat.",
-                    "Validasi input", JOptionPane.WARNING_MESSAGE);
-            return;
         } catch (DateTimeParseException e) {
             JOptionPane.showMessageDialog(this, "Format tanggal harus YYYY-MM-DD.",
                     "Validasi tanggal", JOptionPane.WARNING_MESSAGE);
@@ -211,7 +207,7 @@ public class FormPeminjaman extends JFrame {
         new SwingWorker<HasilPeminjaman, Void>() {
             @Override
             protected HasilPeminjaman doInBackground() throws SQLException {
-                Peminjaman hasil = peminjamanService.pinjam(idAnggota, idPetugas, tglPinjam, idEksemplar);
+                Peminjaman hasil = peminjamanService.pinjam(idAnggota, idPetugasPinjam, tglPinjam, idEksemplar);
                 PeminjamanService.InfoKelayakan info = null;
                 DataTampilan dataTampilan = null;
                 SQLException gagalMuatUlang = null;
@@ -308,7 +304,6 @@ public class FormPeminjaman extends JFrame {
         btnPinjam.setEnabled(!aktif);
         btnMuatUlang.setEnabled(!aktif);
         txtCariNoInduk.setEnabled(!aktif);
-        txtIdPetugas.setEnabled(!aktif);
         txtTglPinjam.setEnabled(!aktif);
         listEksemplar.setEnabled(!aktif);
     }
