@@ -21,6 +21,7 @@ public class FormUtama extends JFrame {
         isi.add(tombol("Anggota", () -> new FormAnggota().setVisible(true)));
         isi.add(tombol("Buku", () -> new FormBuku().setVisible(true)));
         isi.add(tombol("Peminjaman", () -> new FormPeminjaman(pengguna.getId()).setVisible(true)));
+        isi.add(tombol("Kategori", () -> new FormKategori(pengguna.getId()).setVisible(true)));
         isi.add(tombol("Pengembalian", () -> new FormPengembalian(pengguna.getId()).setVisible(true)));
         isi.add(tombol("Denda", () -> new FormDenda(pengguna.getId()).setVisible(true)));
         setContentPane(isi);
