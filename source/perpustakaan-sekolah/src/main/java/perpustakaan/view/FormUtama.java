@@ -18,6 +18,7 @@ public class FormUtama extends JFrame {
         JPanel isi = new JPanel(new GridLayout(0, 1, 8, 8));
         isi.setBorder(new EmptyBorder(16, 16, 16, 16));
         isi.add(new JLabel("Menu", SwingConstants.CENTER));
+        isi.add(tombol("Anggota", () -> new FormAnggota().setVisible(true)));
         isi.add(tombol("Pengembalian", () -> new FormPengembalian(pengguna.getId()).setVisible(true)));
         isi.add(tombol("Denda", () -> new FormDenda(pengguna.getId()).setVisible(true)));
         setContentPane(isi);
