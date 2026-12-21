@@ -97,6 +97,18 @@ public class AnggotaDaoJdbc implements AnggotaDao {
         return hasil;
     }
 
+        @Override
+    public Anggota cariById(int idAnggota) throws SQLException {
+        String sql = "SELECT " + KOLOM + " FROM anggota WHERE id_anggota = ?";
+        try (Connection koneksi = KoneksiDatabase.getConnection();
+             PreparedStatement ps = koneksi.prepareStatement(sql)) {
+            ps.setInt(1, idAnggota);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? petakan(rs) : null;
+            }
+        }
+    }
+
     @Override
     public Anggota cariByNoInduk(String noInduk) throws SQLException {
         String sql = "SELECT " + KOLOM + " FROM anggota WHERE no_induk = ?";
