@@ -14,7 +14,6 @@ import perpustakaan.model.Peminjaman;
 import perpustakaan.model.StatusDenda;
 import perpustakaan.util.KoneksiDatabase;
 
-// Dibantu oleh AI (Grok di Cursor) untuk akses JDBC tabel peminjaman dan detail_peminjaman.
 public class PeminjamanDaoJdbc implements PeminjamanDao {
 
     private static final int ERR_FK_TIDAK_ADA = 1452;

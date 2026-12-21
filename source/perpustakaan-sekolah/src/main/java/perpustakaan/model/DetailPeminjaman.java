@@ -1,6 +1,5 @@
 package perpustakaan.model;
 
-// Dibantu oleh AI (Grok di Cursor) untuk model baris detail_peminjaman.
 public class DetailPeminjaman {
 
     private final int id;

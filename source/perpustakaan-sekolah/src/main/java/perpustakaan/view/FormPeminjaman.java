@@ -30,7 +30,6 @@ import perpustakaan.model.Peminjaman;
 import perpustakaan.model.Siswa;
 import perpustakaan.service.PeminjamanService;
 
-// Dibantu oleh AI (Grok di Cursor) untuk form sirkulasi keluar. Form hanya memanggil service.
 public class FormPeminjaman extends JFrame {
 
     private final PeminjamanService peminjamanService;
