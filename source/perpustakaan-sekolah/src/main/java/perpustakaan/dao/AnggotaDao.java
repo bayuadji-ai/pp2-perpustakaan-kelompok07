@@ -19,6 +19,9 @@ public interface AnggotaDao {
     // Mengembalikan semua anggota, urut nama.
     List<Anggota> cariSemua() throws SQLException;
 
+    // Mencari berdasarkan id; null kalau tidak ada. Dipakai service untuk memanggil hitungDenda.
+    Anggota cariById(int idAnggota) throws SQLException;
+
     // Mencari berdasarkan nomor induk (NIS/NIP); null kalau tidak ada.
     Anggota cariByNoInduk(String noInduk) throws SQLException;
 }
