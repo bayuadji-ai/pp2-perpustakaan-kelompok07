@@ -1,7 +1,6 @@
 package perpustakaan.view;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,6 +9,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -18,11 +18,11 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
-import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import perpustakaan.model.Buku;
 import perpustakaan.model.Kategori;
 import perpustakaan.service.BukuService;
+import perpustakaan.util.Tampilan;
 
 public class FormBuku extends JFrame {
 
@@ -42,13 +42,14 @@ public class FormBuku extends JFrame {
     private final JTextField txtPenerbit = new JTextField();
     private final JTextField txtTahun = new JTextField();
     private final JComboBox<Kategori> cmbKategori = new JComboBox<>();
-    private final JLabel lblEksemplar = new JLabel("Eksemplar: pilih buku di tabel");
+    private final JLabel lblEksemplar = new JLabel("pilih buku di tabel");
 
     public FormBuku() {
         super("Manajemen Buku");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         tabel.setAutoCreateRowSorter(true);
+        Tampilan.rapikanTabel(tabel);
         tabel.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 isiFormDariBaris();
@@ -69,19 +70,9 @@ public class FormBuku extends JFrame {
         atas.add(btnCari);
         atas.add(btnSemua);
 
-        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        form.setBorder(new EmptyBorder(8, 8, 8, 8));
-        form.add(new JLabel("Judul"));
-        form.add(txtJudul);
-        form.add(new JLabel("Pengarang"));
-        form.add(txtPengarang);
-        form.add(new JLabel("Penerbit"));
-        form.add(txtPenerbit);
-        form.add(new JLabel("Tahun terbit"));
-        form.add(txtTahun);
-        form.add(new JLabel("Kategori"));
-        form.add(cmbKategori);
-        form.add(lblEksemplar);
+        JPanel form = Tampilan.formIsian("Data buku",
+                new String[] {"Judul", "Pengarang", "Penerbit", "Tahun terbit", "Kategori", "Eksemplar"},
+                new JComponent[] {txtJudul, txtPengarang, txtPenerbit, txtTahun, cmbKategori, lblEksemplar});
 
         JButton btnSimpan = new JButton("Simpan baru");
         JButton btnUbah = new JButton("Ubah terpilih");
@@ -104,7 +95,8 @@ public class FormBuku extends JFrame {
         add(atas, BorderLayout.NORTH);
         add(new JScrollPane(tabel), BorderLayout.CENTER);
         add(bawah, BorderLayout.SOUTH);
-        setSize(860, 600);
+        Tampilan.beriJarak(this);
+        setSize(900, 620);
         setLocationRelativeTo(null);
 
         kerjakan(service::daftarKategori, daftar -> {
@@ -225,7 +217,7 @@ public class FormBuku extends JFrame {
 
     private void perbaruiLabelEksemplar(Buku buku) {
         kerjakan(() -> service.hitungEksemplar(buku.getId()), jumlah -> lblEksemplar.setText(
-                "Eksemplar: " + jumlah[0] + " (tersedia " + jumlah[1] + ")"));
+                jumlah[0] + " (tersedia " + jumlah[1] + ")"));
     }
 
     private void kosongkan() {
@@ -237,7 +229,7 @@ public class FormBuku extends JFrame {
         if (cmbKategori.getItemCount() > 0) {
             cmbKategori.setSelectedIndex(0);
         }
-        lblEksemplar.setText("Eksemplar: pilih buku di tabel");
+        lblEksemplar.setText("pilih buku di tabel");
     }
 
     // Pekerjaan DB berjalan di luar EDT; hasilnya diproses kembali di EDT.

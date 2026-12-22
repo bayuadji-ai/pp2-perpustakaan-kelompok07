@@ -1,8 +1,16 @@
 package perpustakaan.view;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
+import java.util.concurrent.ExecutionException;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -12,6 +20,7 @@ import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import perpustakaan.model.Pengguna;
 import perpustakaan.service.AuthService;
+import perpustakaan.util.Tampilan;
 
 public class FormLogin extends JFrame {
 
@@ -25,20 +34,37 @@ public class FormLogin extends JFrame {
         super("Login Perpustakaan Sekolah");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
-        JPanel isi = new JPanel(new GridLayout(0, 1, 6, 6));
-        isi.setBorder(new EmptyBorder(16, 16, 16, 16));
-        isi.add(new JLabel("Username"));
-        isi.add(txtUsername);
-        isi.add(new JLabel("Password"));
-        isi.add(txtPassword);
-        isi.add(btnMasuk);
-        isi.add(lblPesan);
-        setContentPane(isi);
+        JLabel judul = new JLabel("Perpustakaan Sekolah");
+        judul.setFont(judul.getFont().deriveFont(Font.BOLD, 22f));
+        JPanel atas = new JPanel(new GridLayout(0, 1, 0, 4));
+        atas.add(judul);
+        atas.add(new JLabel("Silakan masuk untuk melanjutkan"));
+
+        JPanel isian = Tampilan.formIsian(null, new String[] {"Username", "Password"},
+                new JComponent[] {txtUsername, txtPassword});
+
+        lblPesan.setForeground(new Color(180, 30, 30));
+        JPanel bawah = new JPanel(new GridLayout(0, 1, 0, 8));
+        bawah.add(btnMasuk);
+        bawah.add(lblPesan);
+
+        JPanel kartu = new JPanel(new BorderLayout(0, 12));
+        kartu.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Color.LIGHT_GRAY), new EmptyBorder(24, 28, 24, 28)));
+        kartu.add(atas, BorderLayout.NORTH);
+        kartu.add(isian, BorderLayout.CENTER);
+        kartu.add(bawah, BorderLayout.SOUTH);
+
+        // GridBagLayout tanpa fill menaruh kartu di tengah dengan ukuran aslinya, berapa pun lebar jendela.
+        JPanel tengah = new JPanel(new GridBagLayout());
+        tengah.add(kartu);
+        setContentPane(tengah);
 
         btnMasuk.addActionListener(e -> masuk());
         txtPassword.addActionListener(e -> masuk());
         getRootPane().setDefaultButton(btnMasuk);
-        pack();
+        setSize(560, 420);
+        setMinimumSize(new Dimension(480, 380));
         setLocationRelativeTo(null);
     }
 
@@ -68,7 +94,7 @@ public class FormLogin extends JFrame {
                     dispose();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
-                } catch (java.util.concurrent.ExecutionException e) {
+                } catch (ExecutionException e) {
                     lblPesan.setText("Gagal login: " + e.getCause().getMessage());
                 }
             }
