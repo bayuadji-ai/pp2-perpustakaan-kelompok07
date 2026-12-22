@@ -1,7 +1,6 @@
 package perpustakaan.view;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -11,21 +10,21 @@ import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
-import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import perpustakaan.model.Anggota;
 import perpustakaan.model.Guru;
 import perpustakaan.model.Siswa;
 import perpustakaan.model.StatusAnggota;
 import perpustakaan.service.AnggotaService;
+import perpustakaan.util.Tampilan;
 
 public class FormAnggota extends JFrame {
 
@@ -53,6 +52,7 @@ public class FormAnggota extends JFrame {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         tabel.setAutoCreateRowSorter(true);
+        Tampilan.rapikanTabel(tabel);
         tabel.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 isiFormDariBaris();
@@ -60,18 +60,9 @@ public class FormAnggota extends JFrame {
         });
         cmbTipe.addActionListener(e -> txtKelas.setEnabled(SISWA.equals(cmbTipe.getSelectedItem())));
 
-        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        form.setBorder(new EmptyBorder(8, 8, 8, 8));
-        form.add(new JLabel("No Induk (NIS/NIP)"));
-        form.add(txtNoInduk);
-        form.add(new JLabel("Nama"));
-        form.add(txtNama);
-        form.add(new JLabel("Tipe"));
-        form.add(cmbTipe);
-        form.add(new JLabel("Kelas (siswa)"));
-        form.add(txtKelas);
-        form.add(new JLabel("Status"));
-        form.add(cmbStatus);
+        JPanel form = Tampilan.formIsian("Data anggota",
+                new String[] {"No Induk (NIS/NIP)", "Nama", "Tipe", "Kelas (siswa)", "Status"},
+                new JComponent[] {txtNoInduk, txtNama, cmbTipe, txtKelas, cmbStatus});
 
         JButton btnSimpan = new JButton("Simpan baru");
         JButton btnUbah = new JButton("Ubah terpilih");
@@ -90,7 +81,8 @@ public class FormAnggota extends JFrame {
 
         add(new JScrollPane(tabel), BorderLayout.CENTER);
         add(bawah, BorderLayout.SOUTH);
-        setSize(760, 520);
+        Tampilan.beriJarak(this);
+        setSize(820, 560);
         setLocationRelativeTo(null);
         muatData();
     }
@@ -160,6 +152,7 @@ public class FormAnggota extends JFrame {
 
     private Anggota anggotaTerpilih() {
         int baris = tabel.getSelectedRow();
+        // Tabel bisa diurutkan, jadi indeks tampilan harus dikonversi ke indeks model.
         return baris < 0 ? null : data.get(tabel.convertRowIndexToModel(baris));
     }
 
@@ -189,6 +182,7 @@ public class FormAnggota extends JFrame {
         cmbStatus.setSelectedItem(StatusAnggota.AKTIF);
     }
 
+    // Pekerjaan DB berjalan di luar EDT; hasilnya diproses kembali di EDT.
     private <T> void kerjakan(Callable<T> kerja, Consumer<T> selesai) {
         new SwingWorker<T, Void>() {
             @Override
