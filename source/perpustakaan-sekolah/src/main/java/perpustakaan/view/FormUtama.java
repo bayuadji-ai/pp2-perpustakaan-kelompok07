@@ -2,125 +2,162 @@ package perpustakaan.view;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Container;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
-import java.util.function.Supplier;
 import javax.swing.BorderFactory;
-import javax.swing.ButtonGroup;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import perpustakaan.model.Pengguna;
 import perpustakaan.util.Tampilan;
-import javax.swing.JButton;
-import javax.swing.JOptionPane;
-import java.awt.Point;
-import java.awt.Window;
 
 public class FormUtama extends JFrame {
 
-    private final JPanel konten = new JPanel(new BorderLayout());
-    private final JPanel sidebar = new JPanel(new GridLayout(0, 1, 0, 8));
-    private final ButtonGroup grup = new ButtonGroup();
-    private JFrame formAktif;
+    private final Pengguna pengguna;
+    private final JPanel panelKonten = new JPanel(new BorderLayout());
 
     public FormUtama(Pengguna pengguna) {
         super(Tampilan.NAMA_APLIKASI + " - Sistem Informasi Perpustakaan Sekolah");
+        this.pengguna = pengguna;
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
-        JLabel judul = new JLabel(Tampilan.NAMA_APLIKASI);
-        judul.setFont(judul.getFont().deriveFont(Font.BOLD, 22f));
-        judul.setForeground(Color.WHITE);
-        JLabel info = new JLabel("Masuk sebagai " + pengguna.getNama() + " (" + pengguna.getRole() + ")");
-        info.setForeground(Color.WHITE);
-        JPanel bar = new JPanel(new BorderLayout());
-        bar.setBackground(new Color(33, 64, 107));
-        bar.setBorder(new EmptyBorder(16, 24, 16, 24));
-        bar.add(judul, BorderLayout.WEST);
-        bar.add(info, BorderLayout.EAST);
+        JPanel header = buatHeader();
+        JPanel sidebar = buatSidebar();
 
-        menu("Anggota", () -> new FormAnggota());
-        menu("Buku", () -> new FormBuku());
-        menu("Peminjaman", () -> new FormPeminjaman(pengguna.getId()));
-        menu("Kategori", () -> new FormKategori(pengguna.getId()));
-        menu("Pengembalian", () -> new FormPengembalian(pengguna.getId()));
-        menu("Denda", () -> new FormDenda(pengguna.getId()));
+        tampilkanBeranda();
 
-        JPanel kiri = new JPanel(new BorderLayout());
-        kiri.setBorder(BorderFactory.createCompoundBorder(
-        BorderFactory.createMatteBorder(0, 0, 0, 1, Color.LIGHT_GRAY), new EmptyBorder(16, 12, 16, 12)));
-        kiri.add(sidebar, BorderLayout.NORTH);
-        JButton btnKeluar = new JButton("Logout");
-        btnKeluar.addActionListener(e -> keluar());
-        kiri.add(btnKeluar, BorderLayout.SOUTH);
-        kiri.setPreferredSize(new Dimension(200, 0));
+        JPanel root = new JPanel(new BorderLayout());
+        root.add(header, BorderLayout.NORTH);
+        root.add(sidebar, BorderLayout.WEST);
+        root.add(panelKonten, BorderLayout.CENTER);
 
-        JLabel sambutan = new JLabel("Selamat datang, " + pengguna.getNama() + "!", SwingConstants.CENTER);
-        sambutan.setFont(sambutan.getFont().deriveFont(Font.BOLD, 26f));
-        JLabel petunjuk = new JLabel("Pilih menu di sebelah kiri untuk mulai bekerja.", SwingConstants.CENTER);
-        JPanel salam = new JPanel(new GridLayout(0, 1, 0, 8));
-        salam.add(sambutan);
-        salam.add(petunjuk);
-        JPanel tengahSalam = new JPanel(new GridBagLayout());
-        tengahSalam.add(salam);
-        konten.add(tengahSalam, BorderLayout.CENTER);
-
-        add(bar, BorderLayout.NORTH);
-        add(kiri, BorderLayout.WEST);
-        add(konten, BorderLayout.CENTER);
-        setSize(1100, 680);
-        setMinimumSize(new Dimension(900, 560));
+        setContentPane(root);
+        setSize(980, 600);
+        setMinimumSize(new Dimension(820, 500));
         setLocationRelativeTo(null);
     }
 
-    private void jadikanPemilikDialog(JFrame form) {
-        form.setUndecorated(true);
-        form.setType(Window.Type.UTILITY);
-        form.setFocusableWindowState(false);
-        form.setSize(1, 1);
-        Point p = konten.getLocationOnScreen();
-        form.setLocation(p.x + konten.getWidth() / 2, p.y + konten.getHeight() / 2);
-        form.setVisible(true);
+    private JPanel buatHeader() {
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBackground(new Color(24, 62, 108));
+        header.setBorder(new EmptyBorder(14, 20, 14, 20));
+
+        JLabel judul = new JLabel(Tampilan.NAMA_APLIKASI);
+        judul.setForeground(Color.WHITE);
+        judul.setFont(judul.getFont().deriveFont(Font.BOLD, 22f));
+
+        String nama = (pengguna != null && pengguna.getNama() != null) ? pengguna.getNama() : "Pengguna";
+        String role = (pengguna != null && pengguna.getRole() != null) ? pengguna.getRole().name() : "USER";
+        JLabel infoUser = new JLabel("Masuk sebagai " + nama + " (" + role + ")");
+        infoUser.setForeground(new Color(220, 232, 245));
+
+        header.add(judul, BorderLayout.WEST);
+        header.add(infoUser, BorderLayout.EAST);
+        return header;
     }
 
-        private void keluar() {
-        int pilihan = JOptionPane.showConfirmDialog(this, "Keluar dari akun ini?", "Logout",
-                JOptionPane.YES_NO_OPTION);
-        if (pilihan != JOptionPane.YES_OPTION) {
-            return;
+    private JPanel buatSidebar() {
+        JPanel sidebar = new JPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setPreferredSize(new Dimension(190, 0));
+        sidebar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 0, 1, Color.LIGHT_GRAY),
+                new EmptyBorder(12, 12, 12, 12)));
+
+        JButton btnAnggota = buatTombolMenu("Anggota");
+        JButton btnBuku = buatTombolMenu("Buku");
+        JButton btnPeminjaman = buatTombolMenu("Peminjaman");
+        JButton btnKategori = buatTombolMenu("Kategori");
+        JButton btnPengembalian = buatTombolMenu("Pengembalian");
+        JButton btnDenda = buatTombolMenu("Denda");
+        JButton btnLaporan = buatTombolMenu("Laporan");
+        JButton btnLogout = buatTombolMenu("Logout");
+
+        btnAnggota.addActionListener(e -> tampilkanPlaceholder("Anggota"));
+        btnBuku.addActionListener(e -> tampilkanPlaceholder("Buku"));
+        btnPeminjaman.addActionListener(e -> tampilkanPlaceholder("Peminjaman"));
+        btnKategori.addActionListener(e -> tampilkanPlaceholder("Kategori"));
+        btnPengembalian.addActionListener(e -> tampilkanPlaceholder("Pengembalian"));
+        btnDenda.addActionListener(e -> tampilkanPlaceholder("Denda"));
+        btnLaporan.addActionListener(e -> bukaFormLaporan());
+        btnLogout.addActionListener(e -> logout());
+
+        JButton[] menuUtama = {
+            btnAnggota, btnBuku, btnPeminjaman,
+            btnKategori, btnPengembalian, btnDenda, btnLaporan
+        };
+        for (JButton btn : menuUtama) {
+            sidebar.add(btn);
+            sidebar.add(Box.createVerticalStrut(8));
         }
-        if (formAktif != null) {
-            formAktif.dispose();
+
+        sidebar.add(Box.createVerticalGlue());
+        sidebar.add(btnLogout);
+        return sidebar;
+    }
+
+    private JButton buatTombolMenu(String teks) {
+        JButton btn = new JButton(teks);
+        btn.setHorizontalAlignment(SwingConstants.LEFT);
+        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btn.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return btn;
+    }
+
+    private void tampilkanBeranda() {
+        String nama = (pengguna != null && pengguna.getNama() != null) ? pengguna.getNama() : "Pengguna";
+        JLabel sapaan = new JLabel("Selamat datang, " + nama + "!", SwingConstants.CENTER);
+        sapaan.setFont(sapaan.getFont().deriveFont(Font.BOLD, 22f));
+
+        JLabel sub = new JLabel("Pilih menu di sebelah kiri untuk mulai bekerja.", SwingConstants.CENTER);
+        sub.setForeground(Color.DARK_GRAY);
+
+        JPanel tengah = new JPanel(new GridLayout(2, 1, 0, 6));
+        tengah.add(sapaan);
+        tengah.add(sub);
+
+        setKonten(tengah);
+    }
+
+    private void tampilkanPlaceholder(String namaMenu) {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 16));
+        panel.add(new JLabel("Modul " + namaMenu + " aktif. Gunakan form/panel yang sudah terpasang di proyek."));
+        setKonten(panel);
+    }
+
+    private void bukaFormLaporan() {
+        int idPetugas = 0;
+        if (pengguna != null) {
+            try {
+                var method = pengguna.getClass().getMethod("getIdPengguna");
+                Object val = method.invoke(pengguna);
+                if (val instanceof Number num) {
+                    idPetugas = num.intValue();
+                }
+            } catch (ReflectiveOperationException ignored) {
+                idPetugas = 0;
+            }
         }
-        new FormLogin().setVisible(true);
+        FormLaporan formLaporan = new FormLaporan(idPetugas);
+        formLaporan.setVisible(true);
+    }
+
+    private void logout() {
         dispose();
     }
 
-    private void menu(String teks, Supplier<JFrame> pembuat) {
-        JToggleButton tombol = new JToggleButton(teks);
-        tombol.setFont(tombol.getFont().deriveFont(Font.BOLD, 14f));
-        tombol.setHorizontalAlignment(SwingConstants.LEFT);
-        tombol.setPreferredSize(new Dimension(0, 44));
-        tombol.addActionListener(e -> {
-            if (formAktif != null) {
-                formAktif.dispose();
-            }
-            formAktif = pembuat.get();
-            jadikanPemilikDialog(formAktif);
-            Container isi = formAktif.getContentPane();
-            formAktif.setContentPane(new JPanel());
-            konten.removeAll();
-            konten.add(isi, BorderLayout.CENTER);
-            konten.revalidate();
-            konten.repaint();
-        });
-        grup.add(tombol);
-        sidebar.add(tombol);
+    private void setKonten(JPanel panelBaru) {
+        panelKonten.removeAll();
+        panelKonten.add(panelBaru, BorderLayout.CENTER);
+        panelKonten.revalidate();
+        panelKonten.repaint();
     }
 }
