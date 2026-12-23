@@ -31,15 +31,16 @@ public class FormLogin extends JFrame {
     private final JLabel lblPesan = new JLabel(" ");
 
     public FormLogin() {
-        super("Login Perpustakaan Sekolah");
+        super(Tampilan.NAMA_APLIKASI + " - Login");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
-        JLabel judul = new JLabel("Perpustakaan Sekolah");
+        JLabel judul = new JLabel(Tampilan.NAMA_APLIKASI);
         judul.setFont(judul.getFont().deriveFont(Font.BOLD, 22f));
         JPanel atas = new JPanel(new GridLayout(0, 1, 0, 4));
         atas.add(judul);
-        atas.add(new JLabel("Silakan masuk untuk melanjutkan"));
-
+        atas.add(new JLabel("Sistem Informasi Perpustakaan Sekolah"));
+        atas.add(new JLabel("Selamat datang! Silakan masuk untuk melanjutkan."));
+                
         JPanel isian = Tampilan.formIsian(null, new String[] {"Username", "Password"},
                 new JComponent[] {txtUsername, txtPassword});
 
