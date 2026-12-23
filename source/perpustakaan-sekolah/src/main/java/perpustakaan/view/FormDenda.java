@@ -1,9 +1,12 @@
 package perpustakaan.view;
 
-import perpustakaan.model.Denda;
-import perpustakaan.model.StatusDenda;
-import perpustakaan.service.DendaService;
-
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFrame;
@@ -15,12 +18,9 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
-import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
-import java.util.List;
+import perpustakaan.model.Denda;
+import perpustakaan.model.StatusDenda;
+import perpustakaan.service.DendaService;
 
 public class FormDenda extends JFrame {
 
@@ -32,6 +32,7 @@ public class FormDenda extends JFrame {
     private final JTextField txtTglBayar = new JTextField(11);
     private final JButton btnMuatUlang = new JButton("Muat Ulang");
     private final JButton btnLunasi = new JButton("Lunasi Denda Terpilih");
+    private final JPanel panelKonten;
 
     public FormDenda() {
         this(new DendaService(), 1);
@@ -66,6 +67,16 @@ public class FormDenda extends JFrame {
         chkHanyaBelumLunas.addActionListener(e -> muatDataDenda());
         btnLunasi.addActionListener(e -> prosesPelunasan());
 
+        this.panelKonten = bangunPanel();
+        setContentPane(this.panelKonten);
+        muatDataDenda();
+    }
+
+    public JPanel buatPanel() {
+        return panelKonten;
+    }
+
+    private JPanel bangunPanel() {
         JPanel panelAtas = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
         panelAtas.add(chkHanyaBelumLunas);
         panelAtas.add(btnMuatUlang);
@@ -77,12 +88,15 @@ public class FormDenda extends JFrame {
         panelBawah.add(txtTglBayar);
         panelBawah.add(btnLunasi);
 
-        setLayout(new BorderLayout());
-        add(panelAtas, BorderLayout.NORTH);
-        add(new JScrollPane(tabelDenda), BorderLayout.CENTER);
-        add(panelBawah, BorderLayout.SOUTH);
+        JPanel konten = new JPanel(new BorderLayout());
+        konten.add(panelAtas, BorderLayout.NORTH);
+        konten.add(new JScrollPane(tabelDenda), BorderLayout.CENTER);
+        konten.add(panelBawah, BorderLayout.SOUTH);
+        return konten;
+    }
 
-        muatDataDenda();
+    private Component dialogParent() {
+        return isShowing() ? this : null;
     }
 
     private void setKontrolAktif(boolean aktif) {
@@ -122,7 +136,7 @@ public class FormDenda extends JFrame {
                     }
                 } catch (Exception ex) {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                    JOptionPane.showMessageDialog(FormDenda.this,
+                    JOptionPane.showMessageDialog(dialogParent(),
                             "Gagal memuat data denda: " + cause.getMessage(),
                             "Error Database", JOptionPane.ERROR_MESSAGE);
                 }
@@ -133,7 +147,7 @@ public class FormDenda extends JFrame {
     private void prosesPelunasan() {
         int barisTerpilih = tabelDenda.getSelectedRow();
         if (barisTerpilih < 0) {
-            JOptionPane.showMessageDialog(this, "Pilih baris denda pada tabel terlebih dahulu.",
+            JOptionPane.showMessageDialog(dialogParent(), "Pilih baris denda pada tabel terlebih dahulu.",
                     "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -141,7 +155,7 @@ public class FormDenda extends JFrame {
         int idDenda = (int) tableModel.getValueAt(barisTerpilih, 0);
         String statusStr = String.valueOf(tableModel.getValueAt(barisTerpilih, 4));
         if (StatusDenda.LUNAS.name().equalsIgnoreCase(statusStr)) {
-            JOptionPane.showMessageDialog(this, "Denda #" + idDenda + " sudah berstatus LUNAS.",
+            JOptionPane.showMessageDialog(dialogParent(), "Denda #" + idDenda + " sudah berstatus LUNAS.",
                     "Info", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -152,11 +166,11 @@ public class FormDenda extends JFrame {
             idPetugas = Integer.parseInt(txtIdPetugas.getText().trim());
             tglBayar = LocalDate.parse(txtTglBayar.getText().trim());
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "ID Petugas harus berupa angka bulat.",
+            JOptionPane.showMessageDialog(dialogParent(), "ID Petugas harus berupa angka bulat.",
                     "Validasi Input", JOptionPane.WARNING_MESSAGE);
             return;
         } catch (DateTimeParseException ex) {
-            JOptionPane.showMessageDialog(this, "Format tanggal bayar harus YYYY-MM-DD.",
+            JOptionPane.showMessageDialog(dialogParent(), "Format tanggal bayar harus YYYY-MM-DD.",
                     "Validasi Tanggal", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -174,17 +188,17 @@ public class FormDenda extends JFrame {
                 try {
                     boolean berhasil = get();
                     if (berhasil) {
-                        JOptionPane.showMessageDialog(FormDenda.this,
+                        JOptionPane.showMessageDialog(dialogParent(),
                                 "Denda #" + idDenda + " berhasil dilunasi.");
                     } else {
-                        JOptionPane.showMessageDialog(FormDenda.this,
+                        JOptionPane.showMessageDialog(dialogParent(),
                                 "Pelunasan gagal (mungkin sudah lunas atau data berubah).",
                                 "Gagal", JOptionPane.WARNING_MESSAGE);
                     }
                     muatDataDenda();
                 } catch (Exception ex) {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                    JOptionPane.showMessageDialog(FormDenda.this, cause.getMessage(),
+                    JOptionPane.showMessageDialog(dialogParent(), cause.getMessage(),
                             "Error Pelunasan", JOptionPane.ERROR_MESSAGE);
                 }
             }

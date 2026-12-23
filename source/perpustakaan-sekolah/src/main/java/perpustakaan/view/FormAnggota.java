@@ -1,6 +1,7 @@
 package perpustakaan.view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import perpustakaan.model.Anggota;
 import perpustakaan.model.Guru;
@@ -46,6 +48,7 @@ public class FormAnggota extends JFrame {
     private final JComboBox<String> cmbTipe = new JComboBox<>(new String[] {SISWA, GURU});
     private final JTextField txtKelas = new JTextField();
     private final JComboBox<StatusAnggota> cmbStatus = new JComboBox<>(StatusAnggota.values());
+    private final JPanel panelKonten;
 
     public FormAnggota() {
         super("Manajemen Anggota");
@@ -60,6 +63,18 @@ public class FormAnggota extends JFrame {
         });
         cmbTipe.addActionListener(e -> txtKelas.setEnabled(SISWA.equals(cmbTipe.getSelectedItem())));
 
+        this.panelKonten = bangunPanel();
+        setContentPane(this.panelKonten);
+        setSize(820, 560);
+        setLocationRelativeTo(null);
+        muatData();
+    }
+
+    public JPanel buatPanel() {
+        return panelKonten;
+    }
+
+    private JPanel bangunPanel() {
         JPanel form = Tampilan.formIsian("Data anggota",
                 new String[] {"No Induk (NIS/NIP)", "Nama", "Tipe", "Kelas (siswa)", "Status"},
                 new JComponent[] {txtNoInduk, txtNama, cmbTipe, txtKelas, cmbStatus});
@@ -79,12 +94,15 @@ public class FormAnggota extends JFrame {
         bawah.add(form, BorderLayout.CENTER);
         bawah.add(tombol, BorderLayout.SOUTH);
 
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
-        add(bawah, BorderLayout.SOUTH);
-        Tampilan.beriJarak(this);
-        setSize(820, 560);
-        setLocationRelativeTo(null);
-        muatData();
+        JPanel konten = new JPanel(new BorderLayout());
+        konten.setBorder(new EmptyBorder(8, 8, 8, 8));
+        konten.add(new JScrollPane(tabel), BorderLayout.CENTER);
+        konten.add(bawah, BorderLayout.SOUTH);
+        return konten;
+    }
+
+    private Component dialogParent() {
+        return isShowing() ? this : null;
     }
 
     private void muatData() {
@@ -106,7 +124,7 @@ public class FormAnggota extends JFrame {
         try {
             baru = bangun(0, txtNoInduk.getText(), LocalDate.now());
         } catch (IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialogParent(), e.getMessage(), "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
             return;
         }
         kerjakan(() -> {
@@ -121,16 +139,15 @@ public class FormAnggota extends JFrame {
     private void ubah() {
         Anggota lama = anggotaTerpilih();
         if (lama == null) {
-            JOptionPane.showMessageDialog(this, "Pilih anggota di tabel dulu.", "Belum dipilih",
+            JOptionPane.showMessageDialog(dialogParent(), "Pilih anggota di tabel dulu.", "Belum dipilih",
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         Anggota diubah;
         try {
-            // Nomor induk, tipe, dan tanggal daftar tidak boleh berubah.
             diubah = bangun(lama.getId(), lama.getNoInduk(), lama.getTglDaftar());
         } catch (IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialogParent(), e.getMessage(), "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
             return;
         }
         kerjakan(() -> {
@@ -152,7 +169,6 @@ public class FormAnggota extends JFrame {
 
     private Anggota anggotaTerpilih() {
         int baris = tabel.getSelectedRow();
-        // Tabel bisa diurutkan, jadi indeks tampilan harus dikonversi ke indeks model.
         return baris < 0 ? null : data.get(tabel.convertRowIndexToModel(baris));
     }
 
@@ -182,7 +198,6 @@ public class FormAnggota extends JFrame {
         cmbStatus.setSelectedItem(StatusAnggota.AKTIF);
     }
 
-    // Pekerjaan DB berjalan di luar EDT; hasilnya diproses kembali di EDT.
     private <T> void kerjakan(Callable<T> kerja, Consumer<T> selesai) {
         new SwingWorker<T, Void>() {
             @Override
@@ -200,7 +215,7 @@ public class FormAnggota extends JFrame {
                     Throwable sebab = e.getCause();
                     String pesan = sebab instanceof SQLException
                             ? "Gagal mengakses database: " + sebab.getMessage() : sebab.getMessage();
-                    JOptionPane.showMessageDialog(FormAnggota.this, pesan, "Gagal", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(dialogParent(), pesan, "Gagal", JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();

@@ -1,6 +1,7 @@
 package perpustakaan.view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import perpustakaan.model.Buku;
 import perpustakaan.model.Kategori;
@@ -43,6 +45,7 @@ public class FormBuku extends JFrame {
     private final JTextField txtTahun = new JTextField();
     private final JComboBox<Kategori> cmbKategori = new JComboBox<>();
     private final JLabel lblEksemplar = new JLabel("pilih buku di tabel");
+    private final JPanel panelKonten;
 
     public FormBuku() {
         super("Manajemen Buku");
@@ -56,6 +59,24 @@ public class FormBuku extends JFrame {
             }
         });
 
+        this.panelKonten = bangunPanel();
+        setContentPane(this.panelKonten);
+        setSize(900, 620);
+        setLocationRelativeTo(null);
+
+        kerjakan(service::daftarKategori, daftar -> {
+            for (Kategori k : daftar) {
+                cmbKategori.addItem(k);
+            }
+        });
+        muatBuku();
+    }
+
+    public JPanel buatPanel() {
+        return panelKonten;
+    }
+
+    private JPanel bangunPanel() {
         JButton btnCari = new JButton("Cari");
         JButton btnSemua = new JButton("Tampilkan semua");
         btnCari.addActionListener(e -> muatBuku());
@@ -92,19 +113,16 @@ public class FormBuku extends JFrame {
         bawah.add(form, BorderLayout.CENTER);
         bawah.add(tombol, BorderLayout.SOUTH);
 
-        add(atas, BorderLayout.NORTH);
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
-        add(bawah, BorderLayout.SOUTH);
-        Tampilan.beriJarak(this);
-        setSize(900, 620);
-        setLocationRelativeTo(null);
+        JPanel konten = new JPanel(new BorderLayout());
+        konten.setBorder(new EmptyBorder(8, 8, 8, 8));
+        konten.add(atas, BorderLayout.NORTH);
+        konten.add(new JScrollPane(tabel), BorderLayout.CENTER);
+        konten.add(bawah, BorderLayout.SOUTH);
+        return konten;
+    }
 
-        kerjakan(service::daftarKategori, daftar -> {
-            for (Kategori k : daftar) {
-                cmbKategori.addItem(k);
-            }
-        });
-        muatBuku();
+    private Component dialogParent() {
+        return isShowing() ? this : null;
     }
 
     private void muatBuku() {
@@ -125,7 +143,7 @@ public class FormBuku extends JFrame {
         try {
             baru = bangun(0);
         } catch (IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialogParent(), e.getMessage(), "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
             return;
         }
         kerjakan(() -> {
@@ -140,7 +158,7 @@ public class FormBuku extends JFrame {
     private void ubah() {
         Buku lama = bukuTerpilih();
         if (lama == null) {
-            JOptionPane.showMessageDialog(this, "Pilih buku di tabel dulu.", "Belum dipilih",
+            JOptionPane.showMessageDialog(dialogParent(), "Pilih buku di tabel dulu.", "Belum dipilih",
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -148,7 +166,7 @@ public class FormBuku extends JFrame {
         try {
             diubah = bangun(lama.getId());
         } catch (IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialogParent(), e.getMessage(), "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
             return;
         }
         kerjakan(() -> {
@@ -163,11 +181,11 @@ public class FormBuku extends JFrame {
     private void tambahEksemplar() {
         Buku buku = bukuTerpilih();
         if (buku == null) {
-            JOptionPane.showMessageDialog(this, "Pilih buku di tabel dulu.", "Belum dipilih",
+            JOptionPane.showMessageDialog(dialogParent(), "Pilih buku di tabel dulu.", "Belum dipilih",
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
-        String kode = JOptionPane.showInputDialog(this, "Kode eksemplar baru untuk \"" + buku.getJudul()
+        String kode = JOptionPane.showInputDialog(dialogParent(), "Kode eksemplar baru untuk \"" + buku.getJudul()
                 + "\" (contoh: BK005-01):");
         if (kode == null) {
             return;
@@ -194,7 +212,6 @@ public class FormBuku extends JFrame {
 
     private Buku bukuTerpilih() {
         int baris = tabel.getSelectedRow();
-        // Tabel bisa diurutkan, jadi indeks tampilan harus dikonversi ke indeks model.
         return baris < 0 ? null : data.get(tabel.convertRowIndexToModel(baris));
     }
 
@@ -232,7 +249,6 @@ public class FormBuku extends JFrame {
         lblEksemplar.setText("pilih buku di tabel");
     }
 
-    // Pekerjaan DB berjalan di luar EDT; hasilnya diproses kembali di EDT.
     private <T> void kerjakan(Callable<T> kerja, Consumer<T> selesai) {
         new SwingWorker<T, Void>() {
             @Override
@@ -250,7 +266,7 @@ public class FormBuku extends JFrame {
                     Throwable sebab = e.getCause();
                     String pesan = sebab instanceof SQLException
                             ? "Gagal mengakses database: " + sebab.getMessage() : sebab.getMessage();
-                    JOptionPane.showMessageDialog(FormBuku.this, pesan, "Gagal", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(dialogParent(), pesan, "Gagal", JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();

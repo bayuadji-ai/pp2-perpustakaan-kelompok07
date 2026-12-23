@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -22,6 +21,7 @@ import javax.swing.JTable;
 import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
+import perpustakaan.util.KoneksiDatabase;
 import perpustakaan.util.Tampilan;
 
 public class FormLaporan extends JFrame {
@@ -37,12 +37,29 @@ public class FormLaporan extends JFrame {
     private final JLabel lblStatus = new JLabel("Siap.");
     private final DefaultTableModel modelTabel = new DefaultTableModel();
     private final JTable tabelLaporan = new JTable(modelTabel);
+    private final JPanel panelKonten;
 
     public FormLaporan(int idPetugas) {
         super(Tampilan.NAMA_APLIKASI + " - Laporan");
         this.idPetugas = idPetugas;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
+        btnMuat.addActionListener(e -> muatLaporan());
+        btnCetak.addActionListener(e -> cetakTabel());
+
+        this.panelKonten = bangunPanel();
+        setContentPane(this.panelKonten);
+        setSize(820, 500);
+        setLocationRelativeTo(null);
+
+        muatLaporan();
+    }
+
+    public JPanel buatPanel() {
+        return panelKonten;
+    }
+
+    private JPanel bangunPanel() {
         JLabel judul = new JLabel("Laporan Perpustakaan");
         judul.setFont(judul.getFont().deriveFont(Font.BOLD, 18f));
 
@@ -62,15 +79,7 @@ public class FormLaporan extends JFrame {
         konten.add(panelAtas, BorderLayout.NORTH);
         konten.add(new JScrollPane(tabelLaporan), BorderLayout.CENTER);
         konten.add(panelBawah, BorderLayout.SOUTH);
-
-        setContentPane(konten);
-        setSize(820, 500);
-        setLocationRelativeTo(null);
-
-        btnMuat.addActionListener(e -> muatLaporan());
-        btnCetak.addActionListener(e -> cetakTabel());
-
-        muatLaporan();
+        return konten;
     }
 
     private void muatLaporan() {
@@ -87,10 +96,21 @@ public class FormLaporan extends JFrame {
                                + "FROM pengembalian ORDER BY id_pengembalian DESC";
                     return new HasilLaporan(kolom, ambilBaris(sql, 4));
                 } else {
-                    String[] kolom = {"ID Denda", "ID Pinjam", "Hari Telat", "Nominal", "Status"};
-                    String sql = "SELECT id_denda, id_peminjaman, hari_terlambat, nominal_denda, status_pembayaran "
-                               + "FROM denda ORDER BY id_denda DESC";
-                    return new HasilLaporan(kolom, ambilBaris(sql, 5));
+                    String[] kolom = {
+                        "ID Denda",
+                        "ID Kembali",
+                        "ID Pinjam",
+                        "Hari Telat",
+                        "Jumlah (Rp)",
+                        "Status",
+                        "Tgl Bayar"
+                    };
+                    String sql = "SELECT d.id_denda, d.id_pengembalian, pg.id_peminjaman, "
+                               + "d.hari_telat, d.jumlah, d.status, d.tgl_bayar "
+                               + "FROM denda d "
+                               + "JOIN pengembalian pg ON pg.id_pengembalian = d.id_pengembalian "
+                               + "ORDER BY d.id_denda DESC";
+                    return new HasilLaporan(kolom, ambilBaris(sql, 7));
                 }
             }
 
@@ -107,10 +127,12 @@ public class FormLaporan extends JFrame {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    cause.printStackTrace();
                     lblStatus.setText("Gagal memuat laporan.");
                     JOptionPane.showMessageDialog(
                         FormLaporan.this,
-                        "Gagal memuat laporan: " + e.getCause().getMessage(),
+                        "Gagal memuat laporan: " + cause.getMessage(),
                         "Error",
                         JOptionPane.ERROR_MESSAGE
                     );
@@ -121,11 +143,7 @@ public class FormLaporan extends JFrame {
 
     private List<Object[]> ambilBaris(String sql, int jumlahKolom) throws SQLException {
         List<Object[]> hasil = new ArrayList<>();
-        String url = "jdbc:mysql://localhost:3306/db_perpustakaan?serverTimezone=Asia/Jakarta";
-        String user = "root";
-        String pass = "";
-
-        try (Connection conn = DriverManager.getConnection(url, user, pass);
+        try (Connection conn = KoneksiDatabase.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -144,6 +162,7 @@ public class FormLaporan extends JFrame {
             boolean selesai = tabelLaporan.print();
             lblStatus.setText(selesai ? "Cetak selesai." : "Cetak dibatalkan.");
         } catch (Exception ex) {
+            ex.printStackTrace();
             JOptionPane.showMessageDialog(
                 this,
                 "Gagal mencetak: " + ex.getMessage(),

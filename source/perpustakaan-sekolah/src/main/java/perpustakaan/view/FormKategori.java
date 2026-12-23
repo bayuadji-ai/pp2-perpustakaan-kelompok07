@@ -1,6 +1,7 @@
 package perpustakaan.view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -41,6 +42,7 @@ public class FormKategori extends JFrame {
     private final JButton btnHapus = new JButton("Hapus");
     private final JButton btnMuatUlang = new JButton("Muat ulang");
     private final JButton btnKosongkan = new JButton("Kosongkan");
+    private final JPanel panelKonten;
 
     public FormKategori(int idPetugasLogin) {
         this(new KategoriDaoJdbc(), idPetugasLogin);
@@ -67,6 +69,16 @@ public class FormKategori extends JFrame {
             }
         });
 
+        this.panelKonten = bangunPanel();
+        setContentPane(this.panelKonten);
+        muatData();
+    }
+
+    public JPanel buatPanel() {
+        return panelKonten;
+    }
+
+    private JPanel bangunPanel() {
         JPanel form = new JPanel(new BorderLayout(8, 8));
         form.setBorder(new EmptyBorder(10, 10, 10, 10));
         form.add(new JLabel("Nama kategori:"), BorderLayout.WEST);
@@ -89,9 +101,14 @@ public class FormKategori extends JFrame {
         bawah.add(form, BorderLayout.CENTER);
         bawah.add(tombol, BorderLayout.SOUTH);
 
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
-        add(bawah, BorderLayout.SOUTH);
-        muatData();
+        JPanel konten = new JPanel(new BorderLayout());
+        konten.add(new JScrollPane(tabel), BorderLayout.CENTER);
+        konten.add(bawah, BorderLayout.SOUTH);
+        return konten;
+    }
+
+    private Component dialogParent() {
+        return isShowing() ? this : null;
     }
 
     private void muatData() {
@@ -110,7 +127,7 @@ public class FormKategori extends JFrame {
         try {
             baru = new Kategori(0, txtNama.getText());
         } catch (IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(),
+            JOptionPane.showMessageDialog(dialogParent(), e.getMessage(),
                     "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -118,7 +135,7 @@ public class FormKategori extends JFrame {
             kategoriDao.simpan(baru);
             return null;
         }, hasil -> {
-            JOptionPane.showMessageDialog(this, "Kategori berhasil ditambahkan.");
+            JOptionPane.showMessageDialog(dialogParent(), "Kategori berhasil ditambahkan.");
             kosongkan();
             muatData();
         });
@@ -127,7 +144,7 @@ public class FormKategori extends JFrame {
     private void ubah() {
         Kategori terpilih = kategoriTerpilih();
         if (terpilih == null) {
-            JOptionPane.showMessageDialog(this, "Pilih kategori di tabel dulu.",
+            JOptionPane.showMessageDialog(dialogParent(), "Pilih kategori di tabel dulu.",
                     "Belum dipilih", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -135,7 +152,7 @@ public class FormKategori extends JFrame {
         try {
             perubahan = new Kategori(terpilih.getId(), txtNama.getText());
         } catch (IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(),
+            JOptionPane.showMessageDialog(dialogParent(), e.getMessage(),
                     "Data belum lengkap", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -143,7 +160,7 @@ public class FormKategori extends JFrame {
             kategoriDao.ubah(perubahan);
             return null;
         }, hasil -> {
-            JOptionPane.showMessageDialog(this, "Kategori berhasil diubah.");
+            JOptionPane.showMessageDialog(dialogParent(), "Kategori berhasil diubah.");
             kosongkan();
             muatData();
         });
@@ -152,11 +169,11 @@ public class FormKategori extends JFrame {
     private void hapus() {
         Kategori terpilih = kategoriTerpilih();
         if (terpilih == null) {
-            JOptionPane.showMessageDialog(this, "Pilih kategori di tabel dulu.",
+            JOptionPane.showMessageDialog(dialogParent(), "Pilih kategori di tabel dulu.",
                     "Belum dipilih", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        int konfirmasi = JOptionPane.showConfirmDialog(this,
+        int konfirmasi = JOptionPane.showConfirmDialog(dialogParent(),
                 "Hapus kategori \"" + terpilih.getNama() + "\"?",
                 "Konfirmasi hapus", JOptionPane.YES_NO_OPTION);
         if (konfirmasi != JOptionPane.YES_OPTION) {
@@ -166,7 +183,7 @@ public class FormKategori extends JFrame {
             kategoriDao.hapus(terpilih.getId());
             return null;
         }, hasil -> {
-            JOptionPane.showMessageDialog(this, "Kategori berhasil dihapus.");
+            JOptionPane.showMessageDialog(dialogParent(), "Kategori berhasil dihapus.");
             kosongkan();
             muatData();
         });
@@ -199,14 +216,14 @@ public class FormKategori extends JFrame {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     setOperasiAktif(false);
-                    JOptionPane.showMessageDialog(FormKategori.this, e.getMessage(),
+                    JOptionPane.showMessageDialog(dialogParent(), e.getMessage(),
                             "Operasi terhenti", JOptionPane.ERROR_MESSAGE);
                 } catch (ExecutionException e) {
                     setOperasiAktif(false);
                     Throwable sebab = e.getCause();
                     String pesan = sebab instanceof SQLException
                             ? "Gagal mengakses database: " + sebab.getMessage() : sebab.getMessage();
-                    JOptionPane.showMessageDialog(FormKategori.this, pesan,
+                    JOptionPane.showMessageDialog(dialogParent(), pesan,
                             "Gagal", JOptionPane.ERROR_MESSAGE);
                 }
             }
