@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-// Dibantu oleh AI (Grok di Cursor) untuk model header peminjaman dan daftar detailnya.
 public class Peminjaman {
 
     private int id;

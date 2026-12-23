@@ -11,6 +11,10 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
+import java.awt.Font;
+import java.math.BigDecimal;
+import java.util.Locale;
+import javax.swing.JTextArea;
 
 public final class Tampilan {
 
@@ -28,6 +32,18 @@ public final class Tampilan {
 
     public static void beriJarak(JFrame form) {
         ((JComponent) form.getContentPane()).setBorder(new EmptyBorder(10, 10, 10, 10));
+    }
+
+    public static void rapikanHasil(JTextArea area) {
+        area.setEditable(false);
+        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        area.setMargin(new Insets(10, 12, 10, 12));
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+    }
+
+    public static String rupiah(BigDecimal jumlah) {
+        return String.format(Locale.forLanguageTag("id-ID"), "Rp %,.0f", jumlah);
     }
 
     public static void rapikanTabel(JTable tabel) {

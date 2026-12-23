@@ -7,7 +7,6 @@ import perpustakaan.dao.PengembalianDaoJdbc;
 import perpustakaan.model.Denda;
 import perpustakaan.model.Pengembalian;
 import perpustakaan.service.PengembalianService;
-
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -19,10 +18,11 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import perpustakaan.util.Tampilan;
+import javax.swing.JComponent;
 
 public class FormPengembalian extends JFrame {
 
@@ -61,16 +61,12 @@ public class FormPengembalian extends JFrame {
 
         txtIdPetugas.setText(String.valueOf(idPetugasLogin));
         txtTglKembali.setText(LocalDate.now().toString());
-        areaHasil.setEditable(false);
+        txtIdPetugas.setEditable(false);
+        Tampilan.rapikanHasil(areaHasil);
 
-        JPanel panelInput = new JPanel(new GridLayout(3, 2, 8, 8));
-        panelInput.setBorder(BorderFactory.createEmptyBorder(12, 12, 8, 12));
-        panelInput.add(new JLabel("ID Peminjaman:"));
-        panelInput.add(txtIdPeminjaman);
-        panelInput.add(new JLabel("ID Petugas (id_pengguna):"));
-        panelInput.add(txtIdPetugas);
-        panelInput.add(new JLabel("Tanggal Kembali (YYYY-MM-DD):"));
-        panelInput.add(txtTglKembali);
+        JPanel panelInput = Tampilan.formIsian("Data pengembalian",
+        new String[] {"ID Peminjaman", "ID Petugas", "Tanggal kembali (YYYY-MM-DD)"},
+        new JComponent[] {txtIdPeminjaman, txtIdPetugas, txtTglKembali});
 
         JButton btnProses = new JButton("Proses Pengembalian");
         JButton btnBersihkan = new JButton("Bersihkan");
@@ -104,8 +100,7 @@ public class FormPengembalian extends JFrame {
             int idPetugas = Integer.parseInt(txtIdPetugas.getText().trim());
             LocalDate tglKembali = LocalDate.parse(txtTglKembali.getText().trim());
 
-            PengembalianService.HasilPengembalian hasil =
-                    pengembalianService.prosesPengembalian(idPeminjaman, idPetugas, tglKembali);
+            pengembalianService.prosesPengembalian(idPeminjaman, idPetugas, tglKembali);
 
             Denda denda = null;
             Pengembalian pengembalian = pengembalianDao.cariByIdPeminjaman(idPeminjaman);
@@ -114,19 +109,17 @@ public class FormPengembalian extends JFrame {
             }
 
             StringBuilder sb = new StringBuilder();
-            sb.append("Pengembalian BERHASIL.\n");
-            sb.append("ID Peminjaman : ").append(idPeminjaman).append("\n");
-            sb.append("Tgl Kembali   : ").append(tglKembali).append("\n");
-            if (hasil != null) {
-                sb.append("Ringkasan     : ").append(hasil).append("\n");
-            }
+            sb.append("PENGEMBALIAN BERHASIL\n");
+            sb.append("---------------------\n");
+            sb.append("ID peminjaman : ").append(idPeminjaman).append("\n");
+            sb.append("Tgl kembali   : ").append(tglKembali).append("\n");
 
             if (denda == null) {
-                sb.append("Status Denda  : Tepat waktu / tidak ada denda.");
+                sb.append("Denda         : tidak ada (tepat waktu)");
             } else {
-                sb.append("Hari Telat    : ").append(denda.getHariTelat()).append(" hari\n");
-                sb.append("Nominal Denda : Rp ").append(denda.getJumlah()).append("\n");
-                sb.append("Status Denda  : ").append(denda.getStatus());
+                sb.append("Hari telat    : ").append(denda.getHariTelat()).append(" hari\n");
+                sb.append("Nominal denda : ").append(Tampilan.rupiah(denda.getJumlah())).append("\n");
+                sb.append("Status denda  : ").append(denda.getStatus());
             }
 
             areaHasil.setText(sb.toString());

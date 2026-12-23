@@ -1,4 +1,3 @@
-// Dibantu oleh Claude (Anthropic) untuk menyesuaikan pelunasan denda di FormDenda.
 package perpustakaan.view;
 
 import perpustakaan.model.Denda;

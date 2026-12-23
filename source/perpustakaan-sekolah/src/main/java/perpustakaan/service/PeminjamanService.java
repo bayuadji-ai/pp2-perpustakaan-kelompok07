@@ -21,7 +21,6 @@ import perpustakaan.model.StatusAnggota;
 import perpustakaan.model.StatusEksemplar;
 import perpustakaan.util.KoneksiDatabase;
 
-// Dibantu oleh AI (Grok di Cursor) untuk aturan pinjam: anggota aktif, kuota, denda, dan transaksi eksemplar.
 public class PeminjamanService {
 
     public static class InfoKelayakan {
