@@ -1,5 +1,6 @@
 package perpustakaan.dao;
 
+import perpustakaan.model.Anggota;
 import perpustakaan.util.KoneksiDatabase;
 
 import java.math.BigDecimal;
@@ -16,6 +17,16 @@ import java.util.List;
 import java.util.Map;
 
 public class LaporanDaoJdbc implements LaporanDao {
+
+    private final AnggotaDao anggotaDao;
+
+    public LaporanDaoJdbc() {
+        this(new AnggotaDaoJdbc());
+    }
+
+    public LaporanDaoJdbc(AnggotaDao anggotaDao) {
+        this.anggotaDao = anggotaDao;
+    }
 
     @Override
     public List<BarisLaporanPeriode> ambilPeminjamanPerPeriode(LocalDate tglMulai, LocalDate tglSelesai)
@@ -83,6 +94,7 @@ public class LaporanDaoJdbc implements LaporanDao {
                      "LEFT JOIN denda d ON d.id_pengembalian = pg.id_pengembalian";
 
         Map<String, AkumulasiKelas> rekap = new LinkedHashMap<>();
+        Map<Integer, Anggota> cacheAnggota = new LinkedHashMap<>();
 
         try (Connection koneksi = KoneksiDatabase.getConnection();
              PreparedStatement ps = koneksi.prepareStatement(sql);
@@ -110,14 +122,23 @@ public class LaporanDaoJdbc implements LaporanDao {
                 }
 
                 int hariTelat = (int) hariTelatLong;
+                int idAnggota = rs.getInt("id_anggota");
                 String tipe = rs.getString("tipe");
                 String kelas = rs.getString("kelas");
                 String labelKelas = formatLabelKelas(tipe, kelas);
 
-                BigDecimal nominal = rs.getBigDecimal("jumlah");
-                if (nominal == null) {
-                    long tarifPerHari = "guru".equalsIgnoreCase(tipe) ? 1000L : 500L;
-                    nominal = BigDecimal.valueOf(tarifPerHari * hariTelat);
+                BigDecimal nominal;
+                if (tglKembali != null) {
+                    BigDecimal jumlahDb = rs.getBigDecimal("jumlah");
+                    if (jumlahDb != null) {
+                        nominal = jumlahDb;
+                    } else {
+                        Anggota anggota = ambilAnggotaCached(cacheAnggota, idAnggota);
+                        nominal = anggota.hitungDenda(hariTelat);
+                    }
+                } else {
+                    Anggota anggota = ambilAnggotaCached(cacheAnggota, idAnggota);
+                    nominal = anggota.hitungDenda(hariTelat);
                 }
 
                 AkumulasiKelas item = rekap.computeIfAbsent(labelKelas, AkumulasiKelas::new);
@@ -139,9 +160,21 @@ public class LaporanDaoJdbc implements LaporanDao {
         return hasil;
     }
 
+    private Anggota ambilAnggotaCached(Map<Integer, Anggota> cache, int idAnggota) throws SQLException {
+        if (cache.containsKey(idAnggota)) {
+            return cache.get(idAnggota);
+        }
+        Anggota anggota = anggotaDao.cariById(idAnggota);
+        if (anggota == null) {
+            throw new IllegalStateException("Anggota #" + idAnggota + " tidak ditemukan.");
+        }
+        cache.put(idAnggota, anggota);
+        return anggota;
+    }
+
     private String formatLabelKelas(String tipe, String kelas) {
         if ("guru".equalsIgnoreCase(tipe)) {
-            return (kelas == null || kelas.isBlank()) ? "Guru (Tanpa Kelas)" : kelas;
+            return "Guru";
         }
         return (kelas == null || kelas.isBlank()) ? "Kelas Tidak Diketahui" : kelas;
     }

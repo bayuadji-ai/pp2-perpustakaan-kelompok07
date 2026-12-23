@@ -98,6 +98,18 @@ public class AnggotaDaoJdbc implements AnggotaDao {
     }
 
     @Override
+    public Anggota cariById(int idAnggota) throws SQLException {
+        String sql = "SELECT " + KOLOM + " FROM anggota WHERE id_anggota = ?";
+        try (Connection koneksi = KoneksiDatabase.getConnection();
+             PreparedStatement ps = koneksi.prepareStatement(sql)) {
+            ps.setInt(1, idAnggota);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? petakan(rs) : null;
+            }
+        }
+    }
+
+    @Override
     public Anggota cariByNoInduk(String noInduk) throws SQLException {
         String sql = "SELECT " + KOLOM + " FROM anggota WHERE no_induk = ?";
         try (Connection koneksi = KoneksiDatabase.getConnection();
@@ -109,7 +121,6 @@ public class AnggotaDaoJdbc implements AnggotaDao {
         }
     }
 
-    // Satu baris tabel menjadi objek Siswa atau Guru sesuai kolom tipe.
     private static Anggota petakan(ResultSet rs) throws SQLException {
         int id = rs.getInt("id_anggota");
         String noInduk = rs.getString("no_induk");
