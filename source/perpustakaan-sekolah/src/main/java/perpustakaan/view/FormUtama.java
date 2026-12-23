@@ -20,6 +20,8 @@ import perpustakaan.model.Pengguna;
 import perpustakaan.util.Tampilan;
 import javax.swing.JButton;
 import javax.swing.JOptionPane;
+import java.awt.Point;
+import java.awt.Window;
 
 public class FormUtama extends JFrame {
 
@@ -52,7 +54,7 @@ public class FormUtama extends JFrame {
 
         JPanel kiri = new JPanel(new BorderLayout());
         kiri.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 0, 1, Color.LIGHT_GRAY), new EmptyBorder(16, 12, 16, 12)));
+        BorderFactory.createMatteBorder(0, 0, 0, 1, Color.LIGHT_GRAY), new EmptyBorder(16, 12, 16, 12)));
         kiri.add(sidebar, BorderLayout.NORTH);
         JButton btnKeluar = new JButton("Logout");
         btnKeluar.addActionListener(e -> keluar());
@@ -75,6 +77,16 @@ public class FormUtama extends JFrame {
         setSize(1100, 680);
         setMinimumSize(new Dimension(900, 560));
         setLocationRelativeTo(null);
+    }
+
+    private void jadikanPemilikDialog(JFrame form) {
+        form.setUndecorated(true);
+        form.setType(Window.Type.UTILITY);
+        form.setFocusableWindowState(false);
+        form.setSize(1, 1);
+        Point p = konten.getLocationOnScreen();
+        form.setLocation(p.x + konten.getWidth() / 2, p.y + konten.getHeight() / 2);
+        form.setVisible(true);
     }
 
         private void keluar() {
@@ -100,7 +112,9 @@ public class FormUtama extends JFrame {
                 formAktif.dispose();
             }
             formAktif = pembuat.get();
+            jadikanPemilikDialog(formAktif);
             Container isi = formAktif.getContentPane();
+            formAktif.setContentPane(new JPanel());
             konten.removeAll();
             konten.add(isi, BorderLayout.CENTER);
             konten.revalidate();
