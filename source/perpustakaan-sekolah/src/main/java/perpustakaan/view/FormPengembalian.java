@@ -1,5 +1,20 @@
 package perpustakaan.view;
 
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import perpustakaan.dao.DendaDao;
 import perpustakaan.dao.DendaDaoJdbc;
 import perpustakaan.dao.PengembalianDao;
@@ -7,22 +22,7 @@ import perpustakaan.dao.PengembalianDaoJdbc;
 import perpustakaan.model.Denda;
 import perpustakaan.model.Pengembalian;
 import perpustakaan.service.PengembalianService;
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
-import javax.swing.JTextField;
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
-import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import perpustakaan.util.Tampilan;
-import javax.swing.JComponent;
 
 public class FormPengembalian extends JFrame {
 
@@ -33,6 +33,7 @@ public class FormPengembalian extends JFrame {
     private final JTextField txtIdPetugas = new JTextField(12);
     private final JTextField txtTglKembali = new JTextField(12);
     private final JTextArea areaHasil = new JTextArea(8, 40);
+    private final JPanel panelKonten;
 
     public FormPengembalian() {
         this(new PengembalianService(), new PengembalianDaoJdbc(), new DendaDaoJdbc(), 1);
@@ -64,9 +65,18 @@ public class FormPengembalian extends JFrame {
         txtIdPetugas.setEditable(false);
         Tampilan.rapikanHasil(areaHasil);
 
+        this.panelKonten = bangunPanel();
+        setContentPane(this.panelKonten);
+    }
+
+    public JPanel buatPanel() {
+        return panelKonten;
+    }
+
+    private JPanel bangunPanel() {
         JPanel panelInput = Tampilan.formIsian("Data pengembalian",
-        new String[] {"ID Peminjaman", "ID Petugas", "Tanggal kembali (YYYY-MM-DD)"},
-        new JComponent[] {txtIdPeminjaman, txtIdPetugas, txtTglKembali});
+                new String[] {"ID Peminjaman", "ID Petugas", "Tanggal kembali (YYYY-MM-DD)"},
+                new JComponent[] {txtIdPeminjaman, txtIdPetugas, txtTglKembali});
 
         JButton btnProses = new JButton("Proses Pengembalian");
         JButton btnBersihkan = new JButton("Bersihkan");
@@ -89,9 +99,14 @@ public class FormPengembalian extends JFrame {
         JScrollPane scrollHasil = new JScrollPane(areaHasil);
         scrollHasil.setBorder(BorderFactory.createTitledBorder("Status & Rincian Transaksi"));
 
-        setLayout(new BorderLayout(8, 8));
-        add(panelAtas, BorderLayout.NORTH);
-        add(scrollHasil, BorderLayout.CENTER);
+        JPanel konten = new JPanel(new BorderLayout(8, 8));
+        konten.add(panelAtas, BorderLayout.NORTH);
+        konten.add(scrollHasil, BorderLayout.CENTER);
+        return konten;
+    }
+
+    private Component dialogParent() {
+        return isShowing() ? this : null;
     }
 
     private void prosesPengembalian() {
@@ -123,15 +138,15 @@ public class FormPengembalian extends JFrame {
             }
 
             areaHasil.setText(sb.toString());
-            JOptionPane.showMessageDialog(this, "Transaksi pengembalian berhasil diproses.");
+            JOptionPane.showMessageDialog(dialogParent(), "Transaksi pengembalian berhasil diproses.");
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "ID Peminjaman dan ID Petugas harus berupa angka bulat.",
+            JOptionPane.showMessageDialog(dialogParent(), "ID Peminjaman dan ID Petugas harus berupa angka bulat.",
                     "Validasi Input", JOptionPane.WARNING_MESSAGE);
         } catch (DateTimeParseException ex) {
-            JOptionPane.showMessageDialog(this, "Format tanggal harus YYYY-MM-DD (contoh: 2026-12-20).",
+            JOptionPane.showMessageDialog(dialogParent(), "Format tanggal harus YYYY-MM-DD (contoh: 2026-12-20).",
                     "Validasi Tanggal", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException | IllegalArgumentException | IllegalStateException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(),
+            JOptionPane.showMessageDialog(dialogParent(), ex.getMessage(),
                     "Gagal Memproses", JOptionPane.ERROR_MESSAGE);
         }
     }

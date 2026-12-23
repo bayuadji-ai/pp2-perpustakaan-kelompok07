@@ -1,6 +1,7 @@
 package perpustakaan.view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
@@ -12,6 +13,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -32,7 +34,6 @@ import perpustakaan.model.Peminjaman;
 import perpustakaan.model.Siswa;
 import perpustakaan.service.PeminjamanService;
 import perpustakaan.util.Tampilan;
-import javax.swing.JComponent;
 
 public class FormPeminjaman extends JFrame {
 
@@ -47,6 +48,7 @@ public class FormPeminjaman extends JFrame {
     private final DefaultListModel<Eksemplar> modelEksemplar = new DefaultListModel<>();
     private final JList<Eksemplar> listEksemplar = new JList<>(modelEksemplar);
     private final JTextArea areaHasil = new JTextArea(10, 40);
+    private final JPanel panelKonten;
 
     private final int idPetugas;
     private Anggota anggotaTerpilih;
@@ -72,9 +74,19 @@ public class FormPeminjaman extends JFrame {
         listEksemplar.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         Tampilan.rapikanHasil(areaHasil);
 
+        this.panelKonten = bangunPanel();
+        setContentPane(this.panelKonten);
+        muatUlang();
+    }
+
+    public JPanel buatPanel() {
+        return panelKonten;
+    }
+
+    private JPanel bangunPanel() {
         JPanel panelAnggota = Tampilan.formIsian("Data peminjaman",
-        new String[] {"No. induk anggota", "Tanggal pinjam (YYYY-MM-DD)", "Kelayakan"},
-        new JComponent[] {txtCariNoInduk, txtTglPinjam, lblInfo});
+                new String[] {"No. induk anggota", "Tanggal pinjam (YYYY-MM-DD)", "Kelayakan"},
+                new JComponent[] {txtCariNoInduk, txtTglPinjam, lblInfo});
 
         btnCari.addActionListener(e -> cariAnggota());
         btnPinjam.addActionListener(e -> prosesPinjam());
@@ -100,11 +112,14 @@ public class FormPeminjaman extends JFrame {
         tengah.add(scrollEksemplar);
         tengah.add(scrollHasil);
 
-        setLayout(new BorderLayout());
-        add(panelAtas, BorderLayout.NORTH);
-        add(tengah, BorderLayout.CENTER);
+        JPanel konten = new JPanel(new BorderLayout());
+        konten.add(panelAtas, BorderLayout.NORTH);
+        konten.add(tengah, BorderLayout.CENTER);
+        return konten;
+    }
 
-        muatUlang();
+    private Component dialogParent() {
+        return isShowing() ? this : null;
     }
 
     public static void main(String[] args) {
@@ -138,7 +153,7 @@ public class FormPeminjaman extends JFrame {
     private void cariAnggota() {
         String noInduk = txtCariNoInduk.getText().trim();
         if (noInduk.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Nomor induk wajib diisi.",
+            JOptionPane.showMessageDialog(dialogParent(), "Nomor induk wajib diisi.",
                     "Validasi input", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -191,11 +206,11 @@ public class FormPeminjaman extends JFrame {
                 idEksemplar.add(eksemplar.getId());
             }
         } catch (DateTimeParseException e) {
-            JOptionPane.showMessageDialog(this, "Format tanggal harus YYYY-MM-DD.",
+            JOptionPane.showMessageDialog(dialogParent(), "Format tanggal harus YYYY-MM-DD.",
                     "Validasi tanggal", JOptionPane.WARNING_MESSAGE);
             return;
         } catch (IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Gagal meminjam", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(dialogParent(), e.getMessage(), "Gagal meminjam", JOptionPane.ERROR_MESSAGE);
             return;
         }
         setOperasiAktif(true);
@@ -212,11 +227,7 @@ public class FormPeminjaman extends JFrame {
                 } catch (SQLException e) {
                     gagalMuatUlang = e;
                 }
-                return new HasilPeminjaman(
-                        hasil,
-                        info,
-                        dataTampilan,
-                        gagalMuatUlang);
+                return new HasilPeminjaman(hasil, info, dataTampilan, gagalMuatUlang);
             }
 
             @Override
@@ -234,7 +245,7 @@ public class FormPeminjaman extends JFrame {
                     } else {
                         areaHasil.setText(rincianBerhasil(hasil.peminjaman));
                     }
-                    JOptionPane.showMessageDialog(FormPeminjaman.this, "Peminjaman berhasil dicatat.");
+                    JOptionPane.showMessageDialog(dialogParent(), "Peminjaman berhasil dicatat.");
                     if (hasil.gagalMuatUlang != null) {
                         tampilkanGagal("Peminjaman berhasil, tetapi tampilan gagal diperbarui",
                                 hasil.gagalMuatUlang);
@@ -305,12 +316,12 @@ public class FormPeminjaman extends JFrame {
 
     private void tampilkanGagal(String judul, Throwable penyebab) {
         String pesan = penyebab.getMessage();
-        JOptionPane.showMessageDialog(this,
+        JOptionPane.showMessageDialog(dialogParent(),
                 pesan == null || pesan.trim().isEmpty() ? penyebab.toString() : pesan,
                 judul, JOptionPane.ERROR_MESSAGE);
     }
 
-        private static String rincianBerhasil(Peminjaman hasil) {
+    private static String rincianBerhasil(Peminjaman hasil) {
         StringBuilder teks = new StringBuilder();
         teks.append("PEMINJAMAN #").append(hasil.getId()).append(" BERHASIL\n");
         teks.append("---------------------------\n");

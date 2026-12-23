@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import javax.swing.BorderFactory;
@@ -81,12 +80,12 @@ public class FormUtama extends JFrame {
         JButton btnLaporan = buatTombolMenu("Laporan");
         JButton btnLogout = buatTombolMenu("Logout");
 
-        btnAnggota.addActionListener(e -> tampilkanPlaceholder("Anggota"));
-        btnBuku.addActionListener(e -> tampilkanPlaceholder("Buku"));
-        btnPeminjaman.addActionListener(e -> tampilkanPlaceholder("Peminjaman"));
-        btnKategori.addActionListener(e -> tampilkanPlaceholder("Kategori"));
-        btnPengembalian.addActionListener(e -> tampilkanPlaceholder("Pengembalian"));
-        btnDenda.addActionListener(e -> tampilkanPlaceholder("Denda"));
+        btnAnggota.addActionListener(e -> bukaFormAnggota());
+        btnBuku.addActionListener(e -> bukaFormBuku());
+        btnPeminjaman.addActionListener(e -> bukaFormPeminjaman());
+        btnKategori.addActionListener(e -> bukaFormKategori());
+        btnPengembalian.addActionListener(e -> bukaFormPengembalian());
+        btnDenda.addActionListener(e -> bukaFormDenda());
         btnLaporan.addActionListener(e -> bukaFormLaporan());
         btnLogout.addActionListener(e -> logout());
 
@@ -127,27 +126,39 @@ public class FormUtama extends JFrame {
         setKonten(tengah);
     }
 
-    private void tampilkanPlaceholder(String namaMenu) {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 16));
-        panel.add(new JLabel("Modul " + namaMenu + " aktif. Gunakan form/panel yang sudah terpasang di proyek."));
-        setKonten(panel);
+    private int ambilIdPetugas() {
+        if (pengguna != null && pengguna.getId() > 0) {
+            return pengguna.getId();
+        }
+        return 1;
+    }
+
+    private void bukaFormAnggota() {
+        setKonten(new FormAnggota().buatPanel());
+    }
+
+    private void bukaFormBuku() {
+        setKonten(new FormBuku().buatPanel());
+    }
+
+    private void bukaFormPeminjaman() {
+        setKonten(new FormPeminjaman(ambilIdPetugas()).buatPanel());
+    }
+
+    private void bukaFormKategori() {
+        setKonten(new FormKategori(ambilIdPetugas()).buatPanel());
+    }
+
+    private void bukaFormPengembalian() {
+        setKonten(new FormPengembalian(ambilIdPetugas()).buatPanel());
+    }
+
+    private void bukaFormDenda() {
+        setKonten(new FormDenda(ambilIdPetugas()).buatPanel());
     }
 
     private void bukaFormLaporan() {
-        int idPetugas = 0;
-        if (pengguna != null) {
-            try {
-                var method = pengguna.getClass().getMethod("getIdPengguna");
-                Object val = method.invoke(pengguna);
-                if (val instanceof Number num) {
-                    idPetugas = num.intValue();
-                }
-            } catch (ReflectiveOperationException ignored) {
-                idPetugas = 0;
-            }
-        }
-        FormLaporan formLaporan = new FormLaporan(idPetugas);
-        formLaporan.setVisible(true);
+        setKonten(new FormLaporan(ambilIdPetugas()).buatPanel());
     }
 
     private void logout() {
