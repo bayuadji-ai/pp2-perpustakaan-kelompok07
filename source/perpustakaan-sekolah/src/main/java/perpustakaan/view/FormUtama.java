@@ -18,6 +18,8 @@ import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import perpustakaan.model.Pengguna;
 import perpustakaan.util.Tampilan;
+import javax.swing.JButton;
+import javax.swing.JOptionPane;
 
 public class FormUtama extends JFrame {
 
@@ -52,6 +54,9 @@ public class FormUtama extends JFrame {
         kiri.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 0, 1, Color.LIGHT_GRAY), new EmptyBorder(16, 12, 16, 12)));
         kiri.add(sidebar, BorderLayout.NORTH);
+        JButton btnKeluar = new JButton("Logout");
+        btnKeluar.addActionListener(e -> keluar());
+        kiri.add(btnKeluar, BorderLayout.SOUTH);
         kiri.setPreferredSize(new Dimension(200, 0));
 
         JLabel sambutan = new JLabel("Selamat datang, " + pengguna.getNama() + "!", SwingConstants.CENTER);
@@ -70,6 +75,19 @@ public class FormUtama extends JFrame {
         setSize(1100, 680);
         setMinimumSize(new Dimension(900, 560));
         setLocationRelativeTo(null);
+    }
+
+        private void keluar() {
+        int pilihan = JOptionPane.showConfirmDialog(this, "Keluar dari akun ini?", "Logout",
+                JOptionPane.YES_NO_OPTION);
+        if (pilihan != JOptionPane.YES_OPTION) {
+            return;
+        }
+        if (formAktif != null) {
+            formAktif.dispose();
+        }
+        new FormLogin().setVisible(true);
+        dispose();
     }
 
     private void menu(String teks, Supplier<JFrame> pembuat) {
