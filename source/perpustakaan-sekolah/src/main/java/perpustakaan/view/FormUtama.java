@@ -2,24 +2,35 @@ package perpustakaan.view;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
-import javax.swing.JButton;
+import java.util.function.Supplier;
+import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import perpustakaan.model.Pengguna;
+import perpustakaan.util.Tampilan;
 
 public class FormUtama extends JFrame {
 
+    private final JPanel konten = new JPanel(new BorderLayout());
+    private final JPanel sidebar = new JPanel(new GridLayout(0, 1, 0, 8));
+    private final ButtonGroup grup = new ButtonGroup();
+    private JFrame formAktif;
+
     public FormUtama(Pengguna pengguna) {
-        super("Perpustakaan Sekolah - Menu Utama");
+        super(Tampilan.NAMA_APLIKASI + " - Sistem Informasi Perpustakaan Sekolah");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
-        JLabel judul = new JLabel("Perpustakaan Sekolah");
+        JLabel judul = new JLabel(Tampilan.NAMA_APLIKASI);
         judul.setFont(judul.getFont().deriveFont(Font.BOLD, 22f));
         judul.setForeground(Color.WHITE);
         JLabel info = new JLabel("Masuk sebagai " + pengguna.getNama() + " (" + pengguna.getRole() + ")");
@@ -30,30 +41,54 @@ public class FormUtama extends JFrame {
         bar.add(judul, BorderLayout.WEST);
         bar.add(info, BorderLayout.EAST);
 
-        JPanel menu = new JPanel(new GridLayout(0, 3, 16, 16));
-        menu.add(tombol("Anggota", () -> new FormAnggota().setVisible(true)));
-        menu.add(tombol("Buku", () -> new FormBuku().setVisible(true)));
-        menu.add(tombol("Peminjaman", () -> new FormPeminjaman(pengguna.getId()).setVisible(true)));
-        menu.add(tombol("Kategori", () -> new FormKategori(pengguna.getId()).setVisible(true)));
-        menu.add(tombol("Pengembalian", () -> new FormPengembalian(pengguna.getId()).setVisible(true)));
-        menu.add(tombol("Denda", () -> new FormDenda(pengguna.getId()).setVisible(true)));
+        menu("Anggota", () -> new FormAnggota());
+        menu("Buku", () -> new FormBuku());
+        menu("Peminjaman", () -> new FormPeminjaman(pengguna.getId()));
+        menu("Kategori", () -> new FormKategori(pengguna.getId()));
+        menu("Pengembalian", () -> new FormPengembalian(pengguna.getId()));
+        menu("Denda", () -> new FormDenda(pengguna.getId()));
 
-        // GridBagLayout tanpa fill menaruh menu di tengah dengan ukuran aslinya, berapa pun lebar jendela.
-        JPanel tengah = new JPanel(new GridBagLayout());
-        tengah.add(menu);
+        JPanel kiri = new JPanel(new BorderLayout());
+        kiri.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 0, 1, Color.LIGHT_GRAY), new EmptyBorder(16, 12, 16, 12)));
+        kiri.add(sidebar, BorderLayout.NORTH);
+        kiri.setPreferredSize(new Dimension(200, 0));
+
+        JLabel sambutan = new JLabel("Selamat datang, " + pengguna.getNama() + "!", SwingConstants.CENTER);
+        sambutan.setFont(sambutan.getFont().deriveFont(Font.BOLD, 26f));
+        JLabel petunjuk = new JLabel("Pilih menu di sebelah kiri untuk mulai bekerja.", SwingConstants.CENTER);
+        JPanel salam = new JPanel(new GridLayout(0, 1, 0, 8));
+        salam.add(sambutan);
+        salam.add(petunjuk);
+        JPanel tengahSalam = new JPanel(new GridBagLayout());
+        tengahSalam.add(salam);
+        konten.add(tengahSalam, BorderLayout.CENTER);
 
         add(bar, BorderLayout.NORTH);
-        add(tengah, BorderLayout.CENTER);
-        setSize(820, 480);
-        setMinimumSize(new Dimension(720, 420));
+        add(kiri, BorderLayout.WEST);
+        add(konten, BorderLayout.CENTER);
+        setSize(1100, 680);
+        setMinimumSize(new Dimension(900, 560));
         setLocationRelativeTo(null);
     }
 
-    private static JButton tombol(String teks, Runnable aksi) {
-        JButton tombol = new JButton(teks);
-        tombol.setFont(tombol.getFont().deriveFont(Font.BOLD, 15f));
-        tombol.setPreferredSize(new Dimension(200, 100));
-        tombol.addActionListener(e -> aksi.run());
-        return tombol;
+    private void menu(String teks, Supplier<JFrame> pembuat) {
+        JToggleButton tombol = new JToggleButton(teks);
+        tombol.setFont(tombol.getFont().deriveFont(Font.BOLD, 14f));
+        tombol.setHorizontalAlignment(SwingConstants.LEFT);
+        tombol.setPreferredSize(new Dimension(0, 44));
+        tombol.addActionListener(e -> {
+            if (formAktif != null) {
+                formAktif.dispose();
+            }
+            formAktif = pembuat.get();
+            Container isi = formAktif.getContentPane();
+            konten.removeAll();
+            konten.add(isi, BorderLayout.CENTER);
+            konten.revalidate();
+            konten.repaint();
+        });
+        grup.add(tombol);
+        sidebar.add(tombol);
     }
 }

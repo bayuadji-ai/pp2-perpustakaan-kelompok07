@@ -14,6 +14,8 @@ import javax.swing.border.EmptyBorder;
 
 public final class Tampilan {
 
+    public static final String NAMA_APLIKASI = "SiPerpus";
+
     private Tampilan() {
     }
 
