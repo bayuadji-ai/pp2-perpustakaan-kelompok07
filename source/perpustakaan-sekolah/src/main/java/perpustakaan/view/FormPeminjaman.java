@@ -31,8 +31,9 @@ import perpustakaan.model.Eksemplar;
 import perpustakaan.model.Peminjaman;
 import perpustakaan.model.Siswa;
 import perpustakaan.service.PeminjamanService;
+import perpustakaan.util.Tampilan;
+import javax.swing.JComponent;
 
-// Dibantu oleh AI (Grok di Cursor) untuk form sirkulasi keluar. Form hanya memanggil service.
 public class FormPeminjaman extends JFrame {
 
     private final PeminjamanService peminjamanService;
@@ -69,16 +70,11 @@ public class FormPeminjaman extends JFrame {
 
         txtTglPinjam.setText(LocalDate.now().toString());
         listEksemplar.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        areaHasil.setEditable(false);
+        Tampilan.rapikanHasil(areaHasil);
 
-        JPanel panelAnggota = new JPanel(new GridLayout(3, 2, 8, 8));
-        panelAnggota.setBorder(BorderFactory.createEmptyBorder(12, 12, 8, 12));
-        panelAnggota.add(new JLabel("No. induk anggota:"));
-        panelAnggota.add(txtCariNoInduk);
-        panelAnggota.add(new JLabel("Tanggal pinjam (YYYY-MM-DD):"));
-        panelAnggota.add(txtTglPinjam);
-        panelAnggota.add(new JLabel("Kelayakan:"));
-        panelAnggota.add(lblInfo);
+        JPanel panelAnggota = Tampilan.formIsian("Data peminjaman",
+        new String[] {"No. induk anggota", "Tanggal pinjam (YYYY-MM-DD)", "Kelayakan"},
+        new JComponent[] {txtCariNoInduk, txtTglPinjam, lblInfo});
 
         btnCari.addActionListener(e -> cariAnggota());
         btnPinjam.addActionListener(e -> prosesPinjam());
@@ -115,7 +111,6 @@ public class FormPeminjaman extends JFrame {
         SwingUtilities.invokeLater(() -> new FormPeminjaman(2).setVisible(true));
     }
 
-    // Dibantu oleh Copilot untuk menjalankan akses data peminjaman di luar EDT.
     private void muatUlang() {
         setOperasiAktif(true);
         new SwingWorker<DataTampilan, Void>() {
@@ -275,15 +270,15 @@ public class FormPeminjaman extends JFrame {
     }
 
     private static String ringkasanPeminjamanAktif(List<Peminjaman> aktif) {
-        StringBuilder teks = new StringBuilder("Peminjaman yang belum kembali:\n");
+        StringBuilder teks = new StringBuilder("PEMINJAMAN BELUM KEMBALI (" + aktif.size() + ")\n");
+        teks.append("#ID  Nama       Jatuh tempo\n");
+        teks.append("---------------------------\n");
         if (aktif.isEmpty()) {
-            teks.append("(tidak ada)");
+            teks.append("(tidak ada)\n");
         }
         for (Peminjaman peminjaman : aktif) {
-            teks.append("#").append(peminjaman.getId())
-                    .append(" ").append(peminjaman.getNamaAnggota())
-                    .append(" jatuh tempo ").append(peminjaman.getTglJatuhTempo())
-                    .append(" (").append(peminjaman.getDetail().size()).append(" buku)\n");
+            teks.append(String.format("#%-3d %-10.10s %s %d buku\n", peminjaman.getId(),
+                    peminjaman.getNamaAnggota(), peminjaman.getTglJatuhTempo(), peminjaman.getDetail().size()));
         }
         return teks.toString();
     }
@@ -315,15 +310,16 @@ public class FormPeminjaman extends JFrame {
                 judul, JOptionPane.ERROR_MESSAGE);
     }
 
-    private static String rincianBerhasil(Peminjaman hasil) {
+        private static String rincianBerhasil(Peminjaman hasil) {
         StringBuilder teks = new StringBuilder();
-        teks.append("Peminjaman #").append(hasil.getId()).append(" berhasil.\n");
-        teks.append("Anggota      : ").append(hasil.getNamaAnggota()).append("\n");
-        teks.append("Tgl pinjam   : ").append(hasil.getTglPinjam()).append("\n");
-        teks.append("Jatuh tempo  : ").append(hasil.getTglJatuhTempo()).append("\n");
-        teks.append("Eksemplar:\n");
+        teks.append("PEMINJAMAN #").append(hasil.getId()).append(" BERHASIL\n");
+        teks.append("---------------------------\n");
+        teks.append("Anggota     : ").append(hasil.getNamaAnggota()).append("\n");
+        teks.append("Tgl pinjam  : ").append(hasil.getTglPinjam()).append("\n");
+        teks.append("Jatuh tempo : ").append(hasil.getTglJatuhTempo()).append("\n");
+        teks.append("Eksemplar   :\n");
         for (DetailPeminjaman baris : hasil.getDetail()) {
-            teks.append("- ").append(baris).append("\n");
+            teks.append("  - ").append(baris).append("\n");
         }
         return teks.toString();
     }
