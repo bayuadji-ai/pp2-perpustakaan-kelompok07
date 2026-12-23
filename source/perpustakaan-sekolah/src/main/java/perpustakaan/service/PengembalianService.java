@@ -1,10 +1,11 @@
 package perpustakaan.service;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import perpustakaan.dao.EksemplarDao;
+import perpustakaan.dao.EksemplarDaoJdbc;
 import perpustakaan.dao.PengembalianDao;
 import perpustakaan.dao.PengembalianDao.InfoPeminjamanAktif;
 import perpustakaan.dao.PengembalianDaoJdbc;
@@ -26,14 +27,22 @@ public class PengembalianService {
     }
 
     private final PengembalianDao pengembalianDao;
+    private final EksemplarDao eksemplarDao;
     private final DendaService dendaService;
 
     public PengembalianService() {
-        this(new PengembalianDaoJdbc(), new DendaService());
+        this(new PengembalianDaoJdbc(), new EksemplarDaoJdbc(), new DendaService());
     }
 
     public PengembalianService(PengembalianDao pengembalianDao, DendaService dendaService) {
+        this(pengembalianDao, new EksemplarDaoJdbc(), dendaService);
+    }
+
+    public PengembalianService(PengembalianDao pengembalianDao,
+                               EksemplarDao eksemplarDao,
+                               DendaService dendaService) {
         this.pengembalianDao = pengembalianDao;
+        this.eksemplarDao = eksemplarDao;
         this.dendaService = dendaService;
     }
 
@@ -72,7 +81,7 @@ public class PengembalianService {
                 }
 
                 Denda denda = dendaService.buatDendaJikaTerlambat(
-                        idPengembalian, info.tglJatuhTempo, tanggalKembali);
+                        info.idAnggota, idPengembalian, info.tglJatuhTempo, tanggalKembali);
                 if (denda != null) {
                     dendaService.catatDenda(koneksi, denda);
                 }
@@ -89,14 +98,13 @@ public class PengembalianService {
     }
 
     private void kembalikanStatusEksemplar(Connection koneksi, List<Integer> idEksemplarList) throws SQLException {
-        String sql = "UPDATE eksemplar SET status = ? WHERE id_eksemplar = ?";
-        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
-            for (Integer idEksemplar : idEksemplarList) {
-                ps.setString(1, StatusEksemplar.TERSEDIA.name());
-                ps.setInt(2, idEksemplar);
-                ps.addBatch();
-            }
-            ps.executeBatch();
+        for (Integer idEksemplar : idEksemplarList) {
+            eksemplarDao.ubahStatusJikaSaatIni(
+                    koneksi,
+                    idEksemplar,
+                    StatusEksemplar.DIPINJAM,
+                    StatusEksemplar.TERSEDIA
+            );
         }
     }
 }
