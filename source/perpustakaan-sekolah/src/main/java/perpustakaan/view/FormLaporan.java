@@ -17,6 +17,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -39,6 +40,7 @@ public class FormLaporan extends JFrame {
     private static final String JENIS_KELAS = "Keterlambatan per Kelas";
 
     private final LaporanDao laporanDao;
+    private final int idPetugas;
     private final JComboBox<String> cmbJenisLaporan = new JComboBox<>(
             new String[]{JENIS_PERIODE, JENIS_KELAS}
     );
@@ -49,17 +51,25 @@ public class FormLaporan extends JFrame {
     private final DefaultTableModel tableModel = new DefaultTableModel();
     private final JTable tabelLaporan = new JTable(tableModel);
     private final JLabel lblRingkasan = new JLabel("Total: -");
+    private final JButton btnTampilkan = new JButton("Tampilkan");
+    private final JButton btnPratinjau = new JButton("Pratinjau");
+    private final JButton btnCetak = new JButton("Cetak");
 
     private String judulLaporanAktif = "";
     private String parameterAktif = "";
     private String ringkasanAktif = "";
 
     public FormLaporan() {
-        this(new LaporanDaoJdbc());
+        this(1, new LaporanDaoJdbc());
     }
 
-    public FormLaporan(LaporanDao laporanDao) {
+    public FormLaporan(int idPetugas) {
+        this(idPetugas, new LaporanDaoJdbc());
+    }
+
+    public FormLaporan(int idPetugas, LaporanDao laporanDao) {
         super("Form Laporan Perpustakaan");
+        this.idPetugas = idPetugas;
         this.laporanDao = laporanDao;
 
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -70,10 +80,6 @@ public class FormLaporan extends JFrame {
         txtTglMulai.setText(hariIni.withDayOfMonth(1).toString());
         txtTglSelesai.setText(hariIni.toString());
         txtTanggalAcuan.setText(hariIni.toString());
-
-        JButton btnTampilkan = new JButton("Tampilkan");
-        JButton btnPratinjau = new JButton("Pratinjau");
-        JButton btnCetak = new JButton("Cetak");
 
         cmbJenisLaporan.addActionListener(e -> perbaruiVisibilitasFilter());
         btnTampilkan.addActionListener(e -> muatLaporan());
@@ -109,6 +115,17 @@ public class FormLaporan extends JFrame {
         muatLaporan();
     }
 
+    private void setKontrolAktif(boolean aktif) {
+        cmbJenisLaporan.setEnabled(aktif);
+        txtTglMulai.setEnabled(aktif && JENIS_PERIODE.equals(cmbJenisLaporan.getSelectedItem()));
+        txtTglSelesai.setEnabled(aktif && JENIS_PERIODE.equals(cmbJenisLaporan.getSelectedItem()));
+        txtTanggalAcuan.setEnabled(aktif && !JENIS_PERIODE.equals(cmbJenisLaporan.getSelectedItem()));
+        chkSertakanBelumKembali.setEnabled(aktif && !JENIS_PERIODE.equals(cmbJenisLaporan.getSelectedItem()));
+        btnTampilkan.setEnabled(aktif);
+        btnPratinjau.setEnabled(aktif);
+        btnCetak.setEnabled(aktif);
+    }
+
     private void perbaruiVisibilitasFilter() {
         boolean isPeriode = JENIS_PERIODE.equals(cmbJenisLaporan.getSelectedItem());
         txtTglMulai.setEnabled(isPeriode);
@@ -118,71 +135,106 @@ public class FormLaporan extends JFrame {
     }
 
     private void muatLaporan() {
+        boolean isPeriode = JENIS_PERIODE.equals(cmbJenisLaporan.getSelectedItem());
+
         try {
-            if (JENIS_PERIODE.equals(cmbJenisLaporan.getSelectedItem())) {
+            if (isPeriode) {
                 LocalDate mulai = LocalDate.parse(txtTglMulai.getText().trim());
                 LocalDate selesai = LocalDate.parse(txtTglSelesai.getText().trim());
+                setKontrolAktif(false);
 
-                List<BarisLaporanPeriode> data = laporanDao.ambilPeminjamanPerPeriode(mulai, selesai);
-                tableModel.setDataVector(
-                        new Object[0][0],
-                        new Object[]{"ID Pinjam", "Anggota", "Tipe", "Tgl Pinjam", "Jatuh Tempo", "Tgl Kembali", "Status", "Denda (Rp)"}
-                );
+                new SwingWorker<List<BarisLaporanPeriode>, Void>() {
+                    @Override
+                    protected List<BarisLaporanPeriode> doInBackground() throws SQLException {
+                        return laporanDao.ambilPeminjamanPerPeriode(mulai, selesai);
+                    }
 
-                BigDecimal totalDenda = BigDecimal.ZERO;
-                for (BarisLaporanPeriode baris : data) {
-                    tableModel.addRow(new Object[]{
-                            baris.idPeminjaman(),
-                            baris.namaAnggota(),
-                            baris.tipeAnggota(),
-                            baris.tglPinjam(),
-                            baris.tglJatuhTempo(),
-                            baris.tglKembali() != null ? baris.tglKembali() : "-",
-                            baris.statusKembali(),
-                            baris.nominalDenda()
-                    });
-                    totalDenda = totalDenda.add(baris.nominalDenda());
-                }
+                    @Override
+                    protected void done() {
+                        setKontrolAktif(true);
+                        try {
+                            List<BarisLaporanPeriode> data = get();
+                            tableModel.setDataVector(
+                                    new Object[0][0],
+                                    new Object[]{"ID Pinjam", "Anggota", "Tipe", "Tgl Pinjam", "Jatuh Tempo", "Tgl Kembali", "Status", "Denda (Rp)"}
+                            );
 
-                judulLaporanAktif = "LAPORAN PEMINJAMAN PER PERIODE";
-                parameterAktif = "Periode: " + mulai + " s/d " + selesai;
-                ringkasanAktif = "Jumlah Transaksi: " + data.size() + " | Total Denda: Rp " + totalDenda;
+                            BigDecimal totalDenda = BigDecimal.ZERO;
+                            for (BarisLaporanPeriode baris : data) {
+                                tableModel.addRow(new Object[]{
+                                        baris.idPeminjaman(),
+                                        baris.namaAnggota(),
+                                        baris.tipeAnggota(),
+                                        baris.tglPinjam(),
+                                        baris.tglJatuhTempo(),
+                                        baris.tglKembali() != null ? baris.tglKembali() : "-",
+                                        baris.statusKembali(),
+                                        baris.nominalDenda()
+                                });
+                                totalDenda = totalDenda.add(baris.nominalDenda());
+                            }
+
+                            judulLaporanAktif = "LAPORAN PEMINJAMAN PER PERIODE";
+                            parameterAktif = "Petugas ID: " + idPetugas + " | Periode: " + mulai + " s/d " + selesai;
+                            ringkasanAktif = "Jumlah Transaksi: " + data.size() + " | Total Denda: Rp " + totalDenda;
+                            lblRingkasan.setText("  " + ringkasanAktif);
+                        } catch (Exception ex) {
+                            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                            JOptionPane.showMessageDialog(FormLaporan.this, "Gagal memuat laporan: " + cause.getMessage(),
+                                    "Error Laporan", JOptionPane.ERROR_MESSAGE);
+                        }
+                    }
+                }.execute();
             } else {
                 LocalDate acuan = LocalDate.parse(txtTanggalAcuan.getText().trim());
                 boolean sertakan = chkSertakanBelumKembali.isSelected();
+                setKontrolAktif(false);
 
-                List<BarisLaporanKeterlambatanKelas> data =
-                        laporanDao.ambilKeterlambatanPerKelas(acuan, sertakan);
-                tableModel.setDataVector(
-                        new Object[0][0],
-                        new Object[]{"Kelas / Kelompok", "Jumlah Transaksi Telat", "Total Hari Telat", "Total Denda (Rp)"}
-                );
+                new SwingWorker<List<BarisLaporanKeterlambatanKelas>, Void>() {
+                    @Override
+                    protected List<BarisLaporanKeterlambatanKelas> doInBackground() throws SQLException {
+                        return laporanDao.ambilKeterlambatanPerKelas(acuan, sertakan);
+                    }
 
-                int totalTransaksi = 0;
-                BigDecimal totalDenda = BigDecimal.ZERO;
-                for (BarisLaporanKeterlambatanKelas baris : data) {
-                    tableModel.addRow(new Object[]{
-                            baris.labelKelas(),
-                            baris.jumlahTransaksiTelat(),
-                            baris.totalHariTelat(),
-                            baris.totalDenda()
-                    });
-                    totalTransaksi += baris.jumlahTransaksiTelat();
-                    totalDenda = totalDenda.add(baris.totalDenda());
-                }
+                    @Override
+                    protected void done() {
+                        setKontrolAktif(true);
+                        try {
+                            List<BarisLaporanKeterlambatanKelas> data = get();
+                            tableModel.setDataVector(
+                                    new Object[0][0],
+                                    new Object[]{"Kelas / Kelompok", "Jumlah Transaksi Telat", "Total Hari Telat", "Total Denda (Rp)"}
+                            );
 
-                judulLaporanAktif = "LAPORAN KETERLAMBATAN PER KELAS";
-                parameterAktif = "Tanggal Acuan: " + acuan + " | Termasuk Belum Kembali: " + (sertakan ? "Ya" : "Tidak");
-                ringkasanAktif = "Total Transaksi Terlambat: " + totalTransaksi + " | Total Denda: Rp " + totalDenda;
+                            int totalTransaksi = 0;
+                            BigDecimal totalDenda = BigDecimal.ZERO;
+                            for (BarisLaporanKeterlambatanKelas baris : data) {
+                                tableModel.addRow(new Object[]{
+                                        baris.labelKelas(),
+                                        baris.jumlahTransaksiTelat(),
+                                        baris.totalHariTelat(),
+                                        baris.totalDenda()
+                                });
+                                totalTransaksi += baris.jumlahTransaksiTelat();
+                                totalDenda = totalDenda.add(baris.totalDenda());
+                            }
+
+                            judulLaporanAktif = "LAPORAN KETERLAMBATAN PER KELAS";
+                            parameterAktif = "Petugas ID: " + idPetugas + " | Tanggal Acuan: " + acuan
+                                    + " | Termasuk Belum Kembali: " + (sertakan ? "Ya" : "Tidak");
+                            ringkasanAktif = "Total Transaksi Terlambat: " + totalTransaksi + " | Total Denda: Rp " + totalDenda;
+                            lblRingkasan.setText("  " + ringkasanAktif);
+                        } catch (Exception ex) {
+                            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                            JOptionPane.showMessageDialog(FormLaporan.this, "Gagal memuat laporan: " + cause.getMessage(),
+                                    "Error Laporan", JOptionPane.ERROR_MESSAGE);
+                        }
+                    }
+                }.execute();
             }
-
-            lblRingkasan.setText("  " + ringkasanAktif);
         } catch (DateTimeParseException ex) {
             JOptionPane.showMessageDialog(this, "Format tanggal harus YYYY-MM-DD.",
                     "Validasi Tanggal", JOptionPane.WARNING_MESSAGE);
-        } catch (SQLException | IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, "Gagal memuat laporan: " + ex.getMessage(),
-                    "Error Laporan", JOptionPane.ERROR_MESSAGE);
         }
     }
 

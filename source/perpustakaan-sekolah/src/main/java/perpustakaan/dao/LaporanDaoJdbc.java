@@ -38,7 +38,7 @@ public class LaporanDaoJdbc implements LaporanDao {
             throw new IllegalArgumentException("Tanggal selesai tidak boleh lebih awal dari tanggal mulai.");
         }
 
-        String sql = "SELECT p.id_peminjaman, a.nama, a.tipe, p.tgl_pinjam, p.tgl_jatuh_tempo, " +
+        String sql = "SELECT p.id_peminjaman, p.id_anggota, a.nama, a.tipe, p.tgl_pinjam, p.tgl_jatuh_tempo, " +
                      "pg.tgl_kembali, d.jumlah AS nominal_denda " +
                      "FROM peminjaman p " +
                      "JOIN anggota a ON a.id_anggota = p.id_anggota " +
@@ -48,6 +48,9 @@ public class LaporanDaoJdbc implements LaporanDao {
                      "ORDER BY p.tgl_pinjam ASC, p.id_peminjaman ASC";
 
         List<BarisLaporanPeriode> hasil = new ArrayList<>();
+        Map<Integer, Anggota> cacheAnggota = new LinkedHashMap<>();
+        LocalDate hariIni = LocalDate.now();
+
         try (Connection koneksi = KoneksiDatabase.getConnection();
              PreparedStatement ps = koneksi.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(tglMulai));
@@ -55,12 +58,29 @@ public class LaporanDaoJdbc implements LaporanDao {
 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
+                    LocalDate tglPinjam = rs.getDate("tgl_pinjam").toLocalDate();
+                    LocalDate jatuhTempo = rs.getDate("tgl_jatuh_tempo").toLocalDate();
                     Date sqlKembali = rs.getDate("tgl_kembali");
                     LocalDate tglKembali = sqlKembali != null ? sqlKembali.toLocalDate() : null;
                     String statusKembali = tglKembali != null ? "Sudah Kembali" : "Masih Dipinjam";
 
-                    BigDecimal denda = rs.getBigDecimal("nominal_denda");
-                    if (denda == null) {
+                    BigDecimal denda;
+                    if (tglKembali != null) {
+                        BigDecimal jumlahDb = rs.getBigDecimal("nominal_denda");
+                        if (jumlahDb != null) {
+                            denda = jumlahDb;
+                        } else if (tglKembali.isAfter(jatuhTempo)) {
+                            int hariTelat = (int) ChronoUnit.DAYS.between(jatuhTempo, tglKembali);
+                            Anggota anggota = ambilAnggotaCached(cacheAnggota, rs.getInt("id_anggota"));
+                            denda = anggota.hitungDenda(hariTelat);
+                        } else {
+                            denda = BigDecimal.ZERO;
+                        }
+                    } else if (hariIni.isAfter(jatuhTempo)) {
+                        int hariTelat = (int) ChronoUnit.DAYS.between(jatuhTempo, hariIni);
+                        Anggota anggota = ambilAnggotaCached(cacheAnggota, rs.getInt("id_anggota"));
+                        denda = anggota.hitungDenda(hariTelat);
+                    } else {
                         denda = BigDecimal.ZERO;
                     }
 
@@ -68,8 +88,8 @@ public class LaporanDaoJdbc implements LaporanDao {
                             rs.getInt("id_peminjaman"),
                             rs.getString("nama"),
                             rs.getString("tipe"),
-                            rs.getDate("tgl_pinjam").toLocalDate(),
-                            rs.getDate("tgl_jatuh_tempo").toLocalDate(),
+                            tglPinjam,
+                            jatuhTempo,
                             tglKembali,
                             statusKembali,
                             denda
