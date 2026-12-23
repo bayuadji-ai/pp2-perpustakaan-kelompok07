@@ -3,7 +3,6 @@ package perpustakaan.view;
 import perpustakaan.model.Denda;
 import perpustakaan.model.StatusDenda;
 import perpustakaan.service.DendaService;
-import perpustakaan.util.KoneksiDatabase;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -14,12 +13,10 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.sql.Connection;
-import java.sql.Date;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -33,6 +30,8 @@ public class FormDenda extends JFrame {
     private final JCheckBox chkHanyaBelumLunas = new JCheckBox("Hanya Belum Lunas", true);
     private final JTextField txtIdPetugas = new JTextField(8);
     private final JTextField txtTglBayar = new JTextField(11);
+    private final JButton btnMuatUlang = new JButton("Muat Ulang");
+    private final JButton btnLunasi = new JButton("Lunasi Denda Terpilih");
 
     public FormDenda() {
         this(new DendaService(), 1);
@@ -51,6 +50,7 @@ public class FormDenda extends JFrame {
         setLocationRelativeTo(null);
 
         txtIdPetugas.setText(String.valueOf(idPetugasLogin));
+        txtIdPetugas.setEditable(false);
         txtTglBayar.setText(LocalDate.now().toString());
 
         String[] kolom = {"ID Denda", "ID Pengembalian", "Hari Telat", "Jumlah (Rp)", "Status", "Tgl Bayar", "ID Petugas"};
@@ -61,9 +61,6 @@ public class FormDenda extends JFrame {
             }
         };
         tabelDenda = new JTable(tableModel);
-
-        JButton btnMuatUlang = new JButton("Muat Ulang");
-        JButton btnLunasi = new JButton("Lunasi Denda Terpilih");
 
         btnMuatUlang.addActionListener(e -> muatDataDenda());
         chkHanyaBelumLunas.addActionListener(e -> muatDataDenda());
@@ -88,28 +85,49 @@ public class FormDenda extends JFrame {
         muatDataDenda();
     }
 
-    private void muatDataDenda() {
-        try {
-            tableModel.setRowCount(0);
-            List<Denda> daftar = chkHanyaBelumLunas.isSelected()
-                    ? dendaService.ambilDendaBelumLunas()
-                    : dendaService.ambilSemuaDenda();
+    private void setKontrolAktif(boolean aktif) {
+        btnMuatUlang.setEnabled(aktif);
+        btnLunasi.setEnabled(aktif);
+        chkHanyaBelumLunas.setEnabled(aktif);
+    }
 
-            for (Denda d : daftar) {
-                tableModel.addRow(new Object[]{
-                        d.getIdDenda(),
-                        d.getIdPengembalian(),
-                        d.getHariTelat(),
-                        d.getJumlah(),
-                        d.getStatus().name(),
-                        d.getTglBayar() != null ? d.getTglBayar().toString() : "-",
-                        d.getIdPengguna() != null ? d.getIdPengguna() : "-"
-                });
+    private void muatDataDenda() {
+        boolean hanyaBelumLunas = chkHanyaBelumLunas.isSelected();
+        setKontrolAktif(false);
+
+        new SwingWorker<List<Denda>, Void>() {
+            @Override
+            protected List<Denda> doInBackground() throws SQLException {
+                return hanyaBelumLunas
+                        ? dendaService.ambilDendaBelumLunas()
+                        : dendaService.ambilSemuaDenda();
             }
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Gagal memuat data denda: " + ex.getMessage(),
-                    "Error Database", JOptionPane.ERROR_MESSAGE);
-        }
+
+            @Override
+            protected void done() {
+                setKontrolAktif(true);
+                try {
+                    List<Denda> daftar = get();
+                    tableModel.setRowCount(0);
+                    for (Denda d : daftar) {
+                        tableModel.addRow(new Object[]{
+                                d.getIdDenda(),
+                                d.getIdPengembalian(),
+                                d.getHariTelat(),
+                                d.getJumlah(),
+                                d.getStatus().name(),
+                                d.getTglBayar() != null ? d.getTglBayar().toString() : "-",
+                                d.getIdPengguna() != null ? d.getIdPengguna() : "-"
+                        });
+                    }
+                } catch (Exception ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(FormDenda.this,
+                            "Gagal memuat data denda: " + cause.getMessage(),
+                            "Error Database", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     private void prosesPelunasan() {
@@ -128,38 +146,48 @@ public class FormDenda extends JFrame {
             return;
         }
 
+        final int idPetugas;
+        final LocalDate tglBayar;
         try {
-            int idPetugas = Integer.parseInt(txtIdPetugas.getText().trim());
-            LocalDate tglBayar = LocalDate.parse(txtTglBayar.getText().trim());
-
-            String sql = "UPDATE denda SET status = ?, tgl_bayar = ?, id_pengguna = ? "
-                    + "WHERE id_denda = ? AND status <> ?";
-            try (Connection conn = KoneksiDatabase.getConnection();
-                 PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setString(1, StatusDenda.LUNAS.name());
-                ps.setDate(2, Date.valueOf(tglBayar));
-                ps.setInt(3, idPetugas);
-                ps.setInt(4, idDenda);
-                ps.setString(5, StatusDenda.LUNAS.name());
-
-                int terupdate = ps.executeUpdate();
-                if (terupdate > 0) {
-                    JOptionPane.showMessageDialog(this, "Denda #" + idDenda + " berhasil dilunasi.");
-                } else {
-                    JOptionPane.showMessageDialog(this, "Pelunasan gagal (mungkin sudah lunas atau data berubah).",
-                            "Gagal", JOptionPane.WARNING_MESSAGE);
-                }
-                muatDataDenda();
-            }
+            idPetugas = Integer.parseInt(txtIdPetugas.getText().trim());
+            tglBayar = LocalDate.parse(txtTglBayar.getText().trim());
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "ID Petugas harus berupa angka bulat.",
                     "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            return;
         } catch (DateTimeParseException ex) {
             JOptionPane.showMessageDialog(this, "Format tanggal bayar harus YYYY-MM-DD.",
                     "Validasi Tanggal", JOptionPane.WARNING_MESSAGE);
-        } catch (SQLException | IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(),
-                    "Error Pelunasan", JOptionPane.ERROR_MESSAGE);
+            return;
         }
+
+        setKontrolAktif(false);
+        new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() throws SQLException {
+                return dendaService.bayarDenda(idDenda, tglBayar, idPetugas);
+            }
+
+            @Override
+            protected void done() {
+                setKontrolAktif(true);
+                try {
+                    boolean berhasil = get();
+                    if (berhasil) {
+                        JOptionPane.showMessageDialog(FormDenda.this,
+                                "Denda #" + idDenda + " berhasil dilunasi.");
+                    } else {
+                        JOptionPane.showMessageDialog(FormDenda.this,
+                                "Pelunasan gagal (mungkin sudah lunas atau data berubah).",
+                                "Gagal", JOptionPane.WARNING_MESSAGE);
+                    }
+                    muatDataDenda();
+                } catch (Exception ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(FormDenda.this, cause.getMessage(),
+                            "Error Pelunasan", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 }
