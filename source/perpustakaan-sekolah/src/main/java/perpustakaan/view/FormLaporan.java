@@ -1,23 +1,43 @@
 package perpustakaan.view;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.awt.print.PageFormat;
+import java.awt.print.Paper;
+import java.awt.print.Printable;
+import java.awt.print.PrinterException;
+import java.awt.print.PrinterJob;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
+import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
@@ -26,6 +46,9 @@ import perpustakaan.util.Tampilan;
 
 public class FormLaporan extends JFrame {
 
+    private static final DateTimeFormatter FORMAT_TANGGAL =
+            DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", Locale.forLanguageTag("id-ID"));
+
     private final int idPetugas;
 
     private final JComboBox<String> cmbJenisLaporan = new JComboBox<>(new String[] {
@@ -33,19 +56,26 @@ public class FormLaporan extends JFrame {
         "Rekap Pengembalian"
     });
     private final JButton btnMuat = new JButton("Muat Laporan");
-    private final JButton btnCetak = new JButton("Cetak");
+    private final JButton btnPratinjau = new JButton("Pratinjau & Cetak...");
     private final JLabel lblStatus = new JLabel("Siap.");
     private final DefaultTableModel modelTabel = new DefaultTableModel();
     private final JTable tabelLaporan = new JTable(modelTabel);
     private final JPanel panelKonten;
+
+    private HasilLaporan snapshotTerakhir;
+    private LocalDateTime waktuMuatTerakhir;
 
     public FormLaporan(int idPetugas) {
         super(Tampilan.NAMA_APLIKASI + " - Laporan");
         this.idPetugas = idPetugas;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
+        tabelLaporan.setAutoCreateRowSorter(false);
+        tabelLaporan.getTableHeader().setReorderingAllowed(false);
+
         btnMuat.addActionListener(e -> muatLaporan());
-        btnCetak.addActionListener(e -> cetakTabel());
+        btnPratinjau.addActionListener(e -> bukaPratinjauDanCetak());
+        btnPratinjau.setEnabled(false);
 
         this.panelKonten = bangunPanel();
         setContentPane(this.panelKonten);
@@ -68,7 +98,7 @@ public class FormLaporan extends JFrame {
         panelAtas.add(new JLabel("Jenis:"));
         panelAtas.add(cmbJenisLaporan);
         panelAtas.add(btnMuat);
-        panelAtas.add(btnCetak);
+        panelAtas.add(btnPratinjau);
 
         JPanel panelBawah = new JPanel(new FlowLayout(FlowLayout.LEFT));
         panelBawah.setBorder(new EmptyBorder(4, 8, 4, 8));
@@ -82,9 +112,18 @@ public class FormLaporan extends JFrame {
         return konten;
     }
 
+    private Component dialogParent() {
+        Component owner = SwingUtilities.getWindowAncestor(panelKonten);
+        if (owner != null && owner.isShowing()) {
+            return owner;
+        }
+        return isShowing() ? this : null;
+    }
+
     private void muatLaporan() {
         final String jenis = (String) cmbJenisLaporan.getSelectedItem();
         btnMuat.setEnabled(false);
+        btnPratinjau.setEnabled(false);
         lblStatus.setText("Memuat data (Petugas #" + idPetugas + ")...");
 
         new SwingWorker<HasilLaporan, Void>() {
@@ -94,7 +133,7 @@ public class FormLaporan extends JFrame {
                     String[] kolom = {"ID Kembali", "ID Pinjam", "Petugas", "Tgl Kembali"};
                     String sql = "SELECT id_pengembalian, id_peminjaman, id_pengguna, tgl_kembali "
                                + "FROM pengembalian ORDER BY id_pengembalian DESC";
-                    return new HasilLaporan(kolom, ambilBaris(sql, 4));
+                    return new HasilLaporan(jenis, kolom, ambilBaris(sql, 4));
                 } else {
                     String[] kolom = {
                         "ID Denda",
@@ -110,7 +149,7 @@ public class FormLaporan extends JFrame {
                                + "FROM denda d "
                                + "JOIN pengembalian pg ON pg.id_pengembalian = d.id_pengembalian "
                                + "ORDER BY d.id_denda DESC";
-                    return new HasilLaporan(kolom, ambilBaris(sql, 7));
+                    return new HasilLaporan(jenis, kolom, ambilBaris(sql, 7));
                 }
             }
 
@@ -119,19 +158,22 @@ public class FormLaporan extends JFrame {
                 btnMuat.setEnabled(true);
                 try {
                     HasilLaporan hasil = get();
-                    modelTabel.setDataVector(
-                        hasil.rows.toArray(new Object[0][]),
-                        hasil.kolom
-                    );
-                    lblStatus.setText("Menampilkan " + hasil.rows.size() + " baris.");
+                    snapshotTerakhir = hasil;
+                    waktuMuatTerakhir = LocalDateTime.now();
+                    modelTabel.setDataVector(hasil.rows.toArray(new Object[0][]), hasil.kolom);
+                    btnPratinjau.setEnabled(!hasil.rows.isEmpty());
+                    lblStatus.setText(hasil.rows.isEmpty()
+                            ? "Tidak ada data laporan."
+                            : "Menampilkan " + hasil.rows.size() + " baris.");
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
                     cause.printStackTrace();
+                    btnPratinjau.setEnabled(snapshotTerakhir != null && !snapshotTerakhir.rows.isEmpty());
                     lblStatus.setText("Gagal memuat laporan.");
                     JOptionPane.showMessageDialog(
-                        FormLaporan.this,
+                        dialogParent(),
                         "Gagal memuat laporan: " + cause.getMessage(),
                         "Error",
                         JOptionPane.ERROR_MESSAGE
@@ -139,6 +181,143 @@ public class FormLaporan extends JFrame {
                 }
             }
         }.execute();
+    }
+
+    private void bukaPratinjauDanCetak() {
+        if (snapshotTerakhir == null || snapshotTerakhir.rows.isEmpty()) {
+            JOptionPane.showMessageDialog(dialogParent(), "Tidak ada data laporan untuk dipratinjau.",
+                    "Info", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        LaporanCetakPrintable printable = new LaporanCetakPrintable(
+                Tampilan.NAMA_APLIKASI + " - " + snapshotTerakhir.jenis,
+                "Petugas #" + idPetugas + "  |  Tanggal: " + waktuMuatTerakhir.format(FORMAT_TANGGAL),
+                snapshotTerakhir.kolom,
+                snapshotTerakhir.rows
+        );
+        PageFormat formatA4 = buatFormatA4();
+
+        JDialog dialog = new JDialog(
+                (JFrame) SwingUtilities.getWindowAncestor(panelKonten),
+                "Pratinjau Laporan - " + snapshotTerakhir.jenis,
+                true
+        );
+        dialog.setSize(720, 820);
+        dialog.setLocationRelativeTo(dialogParent());
+        dialog.setLayout(new BorderLayout(8, 8));
+
+        final int[] halamanAktif = {0};
+        final int totalHalaman = Math.max(1, printable.hitungTotalHalaman(formatA4));
+
+        JLabel lblGambar = new JLabel("", SwingConstants.CENTER);
+        lblGambar.setOpaque(true);
+        lblGambar.setBackground(Color.DARK_GRAY);
+        lblGambar.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        JLabel lblHalaman = new JLabel();
+        JButton btnPrev = new JButton("< Sebelumnya");
+        JButton btnNext = new JButton("Berikutnya >");
+        JButton btnCetak = new JButton("Cetak PDF / Printer");
+        JButton btnBatal = new JButton("Tutup");
+
+        Runnable render = () -> {
+            try {
+                BufferedImage img = renderHalaman(printable, formatA4, halamanAktif[0], 1.15);
+                lblGambar.setIcon(new ImageIcon(img));
+                lblGambar.setText(null);
+            } catch (PrinterException ex) {
+                lblGambar.setIcon(null);
+                lblGambar.setText("Gagal render pratinjau: " + ex.getMessage());
+            }
+            lblHalaman.setText("Halaman " + (halamanAktif[0] + 1) + " dari " + totalHalaman);
+            btnPrev.setEnabled(halamanAktif[0] > 0);
+            btnNext.setEnabled(halamanAktif[0] < totalHalaman - 1);
+        };
+
+        btnPrev.addActionListener(e -> {
+            if (halamanAktif[0] > 0) {
+                halamanAktif[0]--;
+                render.run();
+            }
+        });
+        btnNext.addActionListener(e -> {
+            if (halamanAktif[0] < totalHalaman - 1) {
+                halamanAktif[0]++;
+                render.run();
+            }
+        });
+        btnCetak.addActionListener(e -> {
+            PrinterJob job = PrinterJob.getPrinterJob();
+            job.setJobName(snapshotTerakhir.jenis);
+            PageFormat validFormat = job.validatePage(formatA4);
+            job.setPrintable(printable, validFormat);
+            if (!job.printDialog()) {
+                lblStatus.setText("Pencetakan dibatalkan.");
+                return;
+            }
+            try {
+                job.print();
+                lblStatus.setText("Laporan dikirim ke printer / PDF.");
+                dialog.dispose();
+            } catch (PrinterException ex) {
+                JOptionPane.showMessageDialog(dialog, "Gagal mencetak: " + ex.getMessage(),
+                        "Error Cetak", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+        btnBatal.addActionListener(e -> dialog.dispose());
+
+        JPanel nav = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 6));
+        nav.add(btnPrev);
+        nav.add(lblHalaman);
+        nav.add(btnNext);
+
+        JPanel aksi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
+        aksi.add(btnCetak);
+        aksi.add(btnBatal);
+
+        JPanel bawah = new JPanel(new BorderLayout());
+        bawah.add(nav, BorderLayout.CENTER);
+        bawah.add(aksi, BorderLayout.EAST);
+
+        JScrollPane scroll = new JScrollPane(lblGambar);
+        scroll.setPreferredSize(new Dimension(680, 700));
+
+        render.run();
+        dialog.add(scroll, BorderLayout.CENTER);
+        dialog.add(bawah, BorderLayout.SOUTH);
+        dialog.setVisible(true);
+    }
+
+    private static PageFormat buatFormatA4() {
+        double lebar = 595.0;
+        double tinggi = 842.0;
+        double margin = 36.0;
+        Paper paper = new Paper();
+        paper.setSize(lebar, tinggi);
+        paper.setImageableArea(margin, margin, lebar - 2 * margin, tinggi - 2 * margin);
+        PageFormat pf = new PageFormat();
+        pf.setPaper(paper);
+        pf.setOrientation(PageFormat.PORTRAIT);
+        return pf;
+    }
+
+    private static BufferedImage renderHalaman(Printable printable, PageFormat pf, int pageIndex, double scale)
+            throws PrinterException {
+        int w = (int) Math.round(pf.getWidth() * scale);
+        int h = (int) Math.round(pf.getHeight() * scale);
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            g.setColor(Color.WHITE);
+            g.fillRect(0, 0, w, h);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.scale(scale, scale);
+            printable.print(g, pf, pageIndex);
+        } finally {
+            g.dispose();
+        }
+        return img;
     }
 
     private List<Object[]> ambilBaris(String sql, int jumlahKolom) throws SQLException {
@@ -157,28 +336,96 @@ public class FormLaporan extends JFrame {
         return hasil;
     }
 
-    private void cetakTabel() {
-        try {
-            boolean selesai = tabelLaporan.print();
-            lblStatus.setText(selesai ? "Cetak selesai." : "Cetak dibatalkan.");
-        } catch (Exception ex) {
-            ex.printStackTrace();
-            JOptionPane.showMessageDialog(
-                this,
-                "Gagal mencetak: " + ex.getMessage(),
-                "Error",
-                JOptionPane.ERROR_MESSAGE
-            );
-        }
-    }
-
     private static final class HasilLaporan {
+        final String jenis;
         final String[] kolom;
         final List<Object[]> rows;
 
-        HasilLaporan(String[] kolom, List<Object[]> rows) {
+        HasilLaporan(String jenis, String[] kolom, List<Object[]> rows) {
+            this.jenis = jenis;
             this.kolom = kolom;
             this.rows = rows;
+        }
+    }
+
+    private static final class LaporanCetakPrintable implements Printable {
+        private final String headline;
+        private final String subInfo;
+        private final String[] kolom;
+        private final List<Object[]> rows;
+        private int barisPerHalamanCache = 26;
+
+        LaporanCetakPrintable(String headline, String subInfo, String[] kolom, List<Object[]> rows) {
+            this.headline = headline;
+            this.subInfo = subInfo;
+            this.kolom = kolom;
+            this.rows = rows;
+        }
+
+        int hitungTotalHalaman(PageFormat pf) {
+            double tinggiTersedia = pf.getImageableHeight() - 105;
+            barisPerHalamanCache = Math.max(1, (int) (tinggiTersedia / 20));
+            return Math.max(1, (int) Math.ceil((double) rows.size() / barisPerHalamanCache));
+        }
+
+        @Override
+        public int print(Graphics graphics, PageFormat pf, int pageIndex) {
+            int totalHalaman = hitungTotalHalaman(pf);
+            if (pageIndex < 0 || pageIndex >= totalHalaman) {
+                return NO_SUCH_PAGE;
+            }
+
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.translate(pf.getImageableX(), pf.getImageableY());
+                double lebar = pf.getImageableWidth();
+                double y = 0;
+
+                g.setColor(Color.BLACK);
+                g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+                g.drawString(headline, 0, (float) (y + 14));
+                y += 20;
+
+                g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 9));
+                g.drawString(subInfo + "  |  Total baris: " + rows.size(), 0, (float) (y + 10));
+                y += 20;
+
+                double colW = lebar / kolom.length;
+                g.setColor(new Color(230, 235, 242));
+                g.fillRect(0, (int) y, (int) lebar, 20);
+                g.setColor(Color.BLACK);
+                g.drawRect(0, (int) y, (int) lebar, 20);
+                g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9));
+                for (int c = 0; c < kolom.length; c++) {
+                    g.drawString(kolom[c], (float) (c * colW + 4), (float) (y + 13));
+                }
+                y += 20;
+
+                int start = pageIndex * barisPerHalamanCache;
+                int end = Math.min(rows.size(), start + barisPerHalamanCache);
+                Font fontIsi = new Font(Font.SANS_SERIF, Font.PLAIN, 9).deriveFont(8.5f);
+                g.setFont(fontIsi);
+                for (int r = start; r < end; r++) {
+                    Object[] row = rows.get(r);
+                    g.drawRect(0, (int) y, (int) lebar, 20);
+                    for (int c = 0; c < kolom.length; c++) {
+                        String val = row[c] == null ? "-" : String.valueOf(row[c]);
+                        if (val.length() > 22) {
+                            val = val.substring(0, 19) + "...";
+                        }
+                        g.drawString(val, (float) (c * colW + 4), (float) (y + 13));
+                    }
+                    y += 20;
+                }
+
+                String footer = "Halaman " + (pageIndex + 1) + " dari " + totalHalaman;
+                Font fontFooter = new Font(Font.SANS_SERIF, Font.PLAIN, 9).deriveFont(8.5f);
+                g.setFont(fontFooter);
+                g.drawString(footer, 0, (float) (pf.getImageableHeight() - 4));
+            } finally {
+                g.dispose();
+            }
+            return PAGE_EXISTS;
         }
     }
 }
