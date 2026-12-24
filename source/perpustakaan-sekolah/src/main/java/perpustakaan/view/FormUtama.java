@@ -6,12 +6,15 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
@@ -26,7 +29,14 @@ public class FormUtama extends JFrame {
     public FormUtama(Pengguna pengguna) {
         super(Tampilan.NAMA_APLIKASI + " - Sistem Informasi Perpustakaan Sekolah");
         this.pengguna = pengguna;
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                konfirmasiKeluar();
+            }
+        });
 
         JPanel header = buatHeader();
         JPanel sidebar = buatSidebar();
@@ -87,7 +97,7 @@ public class FormUtama extends JFrame {
         btnPengembalian.addActionListener(e -> bukaFormPengembalian());
         btnDenda.addActionListener(e -> bukaFormDenda());
         btnLaporan.addActionListener(e -> bukaFormLaporan());
-        btnLogout.addActionListener(e -> logout());
+        btnLogout.addActionListener(e -> konfirmasiKeluar());
 
         JButton[] menuUtama = {
             btnAnggota, btnBuku, btnPeminjaman,
@@ -161,8 +171,17 @@ public class FormUtama extends JFrame {
         setKonten(new FormLaporan(ambilIdPetugas()).buatPanel());
     }
 
-    private void logout() {
-        dispose();
+    private void konfirmasiKeluar() {
+        int pilihan = JOptionPane.showConfirmDialog(
+                this,
+                "Yakin ingin keluar dari aplikasi?",
+                "Konfirmasi Logout",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (pilihan == JOptionPane.YES_OPTION) {
+            dispose();
+        }
     }
 
     private void setKonten(JPanel panelBaru) {
