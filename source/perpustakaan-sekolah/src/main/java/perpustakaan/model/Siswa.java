@@ -6,7 +6,7 @@ import java.time.LocalDate;
 public class Siswa extends Anggota {
 
     private static final int BATAS_PINJAM = 2;
-    private static final BigDecimal TARIF_DENDA_PER_HARI = new BigDecimal("500");
+    private static final BigDecimal TARIF_DENDA_PER_HARI = new BigDecimal("1000");
 
     private String kelas;
 
